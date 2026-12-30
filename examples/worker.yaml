@@ -1,0 +1,9 @@
+Resources:
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: arn:aws:iam::123456789012:role/Worker
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Code:
+        ZipFile: exports.handler = async () => {};

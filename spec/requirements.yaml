@@ -1,0 +1,320 @@
+id: FR-001
+name: "Rehearse every step"
+description: "Evaluate each step against the state left by earlier steps. Report every problem through the last step, including its originating step when applicable."
+rationale: Later stacks can depend on earlier changes, and teams need the complete set of findings in one run.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Rehearse every step" }
+acceptanceCriteria:
+  - id: FR-001-01
+    description: "Importing a value exported by the previous step succeeds. Reversing the order reports the missing export."
+    verificationMethod: test
+  - id: FR-001-02
+    description: "When step 1 removes a resource, a reference to it in step 2 identifies step 1. An independent conflict in step 3 appears in the same report."
+    verificationMethod: test
+---
+id: FR-002
+name: "Find execution role shortfalls without writes"
+description: "Identify missing CloudFormation execution role permissions before deployment using only read access. Never write to AWS or create change sets."
+rationale: Operators need to identify blocked operations before they deploy.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Find execution role shortfalls without writes" }
+acceptanceCriteria:
+  - id: FR-002-01
+    description: "A denied required action identifies the affected execution role, stack and action."
+    verificationMethod: test
+  - id: FR-002-02
+    description: "The recorded AWS calls for passing and blocked plans and standalone drift contain no mutations, including change set creation."
+    verificationMethod: test
+  - id: FR-002-03
+    description: >-
+      Bound logical rehearsal requests before SDK retries. For S distinct stacks including children and exporters,
+      allow at most S each of DescribeStacks, GetTemplate and ListStackResources, one ListExports and one ListImports
+      per relevant export. For R distinct role names allow R each of GetRole, ListRolePolicies and ListAttachedRolePolicies,
+      one GetRolePolicy per inline policy and one each of GetPolicy and GetPolicyVersion per distinct candidate policy ARN.
+      Allow one DescribeType per distinct type and one GetParameters per ten distinct names rounded up.
+      Allow one Cloud Control GetResource per distinct complete explicit identifier on creation or renamed replacement, and none on ordinary updates or replay.
+      For named resources with generated identifiers, allow one paginated ListResources scan per supported type across all steps, with no scan on ordinary updates or replay.
+      For security group listings of at most 200 rows, allow one additional GetResource per distinct ID lacking a name, at most five concurrently. Larger listings require zero detail reads.
+      Count up to 16 distinct policy states per execution role per step. Above that limit warn without simulation.
+      Unchanged roles need no additional simulations.
+      For Q distinct simulation questions (action and inputs), allow Q calls or at most 2Q-1 for nonempty input
+      requiring bisection. Add one call per additional page for paginated operations.
+    verificationMethod: test
+---
+id: FR-003
+name: "Reproduce resource permissions"
+description: Reproduce how AWS evaluates the IAM permissions required for resource changes in the rollout against the execution role’s identity policies and permissions boundary.
+rationale: Each stack can use a different execution role for its resource changes.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Reproduce resource permissions" }
+acceptanceCriteria:
+  - id: FR-003-01
+    description: "For two stacks with different execution roles, the captured inline policies, attached policy versions and permissions boundaries match the respective fixtures."
+    verificationMethod: test
+  - id: FR-003-02
+    description: "Given an identity policy that allows an action, a boundary excluding it prevents an allowed result."
+    verificationMethod: test
+---
+id: FR-004
+name: "Keep uncertainty visible"
+description: "Do not pass when deployment success or the resulting change cannot be determined. Report an update affected only by loss of non-ASCII text (such as Japanese) in Unchecked when replacement is ruled out. FR-018 covers unreviewed data loss."
+rationale: A missing input can hide a deployment failure.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Keep uncertainty visible" }
+acceptanceCriteria:
+  - id: FR-004-01
+    description: "When the execution role cannot be determined, the stack and overall run cannot pass."
+    verificationMethod: test
+  - id: FR-004-02
+    description: "A missing simulation result prevents a passing verdict even when all other evaluations succeed. An inconclusive external name check prevents a pass. A confirmed conflict or an explicit list missing a required IAM capability blocks deployment. Warn for missing macro acknowledgement in an explicit list. Without a list warn only for new requirements lacking previous acknowledgement."
+    verificationMethod: test
+---
+id: FR-005
+name: "Use existing templates directly"
+description: "Accept YAML and JSON CloudFormation templates, SAM templates and synthesized CDK templates. Support a single stack in one command without a plan."
+rationale: Teams should be able to use the templates they already deploy.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Use existing templates directly" }
+acceptanceCriteria:
+  - id: FR-005-01
+    description: "The same stack expressed as YAML, JSON or a synthesized template yields equivalent changes."
+    verificationMethod: test
+  - id: FR-005-02
+    description: "A supported SAM function produces the expected resource changes."
+    verificationMethod: test
+  - id: FR-005-03
+    description: "A one-command run without a plan file matches an equivalent one-stack plan."
+    verificationMethod: test
+---
+id: FR-006
+name: "Support CI/CD gates"
+description: "Provide exit codes and a machine-readable result with read-only credentials. Measure and document run time."
+rationale: A pipeline needs a deterministic gate and an observable time cost.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Support CI/CD gates" }
+acceptanceCriteria:
+  - id: FR-006-01
+    description: "With read-only credentials, a passing plan exits 0 and a blocked or undecidable plan exits 1. Invalid arguments exit 2."
+    verificationMethod: test
+  - id: FR-006-02
+    description: "A JSON report conforms to the result schema and agrees with the process exit code."
+    verificationMethod: test
+  - id: FR-006-03
+    description: "With a controlled elapsed time of 125 milliseconds the result reports 125 in durationMs. The documentation defines its unit and measurement interval."
+    verificationMethod: test
+---
+id: FR-007
+name: Minimize runtime dependencies
+description: Keep runtime dependencies to a minimum and separate development tools from packages required to run the CLI.
+rationale: Unnecessary dependencies increase exposure to supply chain attacks.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Dependency minimization" }
+acceptanceCriteria:
+  - id: FR-007-01
+    description: Every direct runtime dependency has a documented purpose that cannot be met with a simple local implementation or a built-in API.
+    verificationMethod: review
+  - id: FR-007-02
+    description: A production-only install can load the built CLI without the specification, generation, compilation or test tools.
+    verificationMethod: test
+---
+id: FR-008
+name: Generate documentation from contracts and tested examples
+description: Generate command, argument, option and exit code descriptions in the README and documentation from the CLI contract. Embed examples from tested files or test code using embedoc.
+rationale: Readers should see the same interface and examples that the tests exercise.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Contract-driven documentation and tested examples" }
+acceptanceCriteria:
+  - id: FR-008-01
+    description: Changing a command description in the contract updates its generated documentation. Regenerating unchanged inputs produces no diff.
+    verificationMethod: test
+  - id: FR-008-02
+    description: Tests exercise the exact documented commands, plans and templates and compare the example policy actions with the operation list. Any published output example matches an expected file checked against actual output.
+    verificationMethod: test
+---
+id: FR-009
+name: "Check deployed resources and application access"
+description: "Compare selected live stacks against their deployed templates without a proposed update. Optionally run the same comparison alongside rehearsal."
+rationale: "Operators need to detect configuration changes and permission gaps between deployments."
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Current state and rehearsal preflight" }
+acceptanceCriteria:
+  - id: FR-009-01
+    description: "Report per-stack differences, coverage and permission findings without disclosing property values in terminal output. Complete all rehearsal steps independently."
+    verificationMethod: test
+  - id: FR-009-02
+    description: "Accept a modified property only for an exact stack, logical ID and path with a reason. Show each reason and the accepted count without hiding other differences. Identify unused declarations after successful comparisons."
+    verificationMethod: test
+---
+id: FR-010
+name: "IAM judgment accuracy (ISO/IEC 25010 functional suitability)"
+description: "Verify the permission verdict against a finite model of possible request contexts."
+rationale: "An unknown value can turn an apparent grant into a denial or the reverse."
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "IAM judgment accuracy" }
+acceptanceCriteria:
+  - id: FR-010-02
+    description: "Check handwritten mappings and simulated denials against every published CloudFormation type and report target ARN differences against the AWS Service Reference."
+    verificationMethod: test
+  - id: FR-010-01
+    description: "For 20,000 seeded cases, allow no false passes or false errors. Pass at least 80% of certain grants and report errors for at least 67% of certain identity-only denials."
+    verificationMethod: test
+---
+id: FR-011
+name: "Reproducible results (ISO/IEC 25010 reliability)"
+description: "Keep JSON stable across response schedules."
+rationale: "Users need to compare repeated runs."
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Reproducible results" }
+acceptanceCriteria:
+  - id: FR-011-01
+    description: "Reverse response delays and compare serialized results except durationMs."
+    verificationMethod: test
+---
+id: FR-012
+name: "Explain permission findings (ISO/IEC 25010 usability)"
+description: "Identify the policies behind explicit denials and warnings about missing context or overlapping patterns."
+rationale: "Operators need to locate the source statement without printing policy contents."
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Explain permission findings" }
+acceptanceCriteria:
+  - id: FR-012-01
+    description: "Check matched statements, ambiguous candidates, missing context, partial wildcards, scoped denials and implicit denials."
+    verificationMethod: test
+---
+id: FR-013
+name: "Bound live requests (ISO/IEC 25010 performance efficiency)"
+description: "Scale standalone drift calls with the number of stacks, roles and policies."
+rationale: "Unnecessary calls increase throttling and latency."
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Bound live requests" }
+acceptanceCriteria:
+  - id: FR-013-01
+    description: "Check the operation counts for five and twenty stacks and require zero unrelated calls."
+    verificationMethod: test
+---
+id: FR-014
+name: "Handle AWS failures (ISO/IEC 25010 reliability)"
+description: "Retry throttling and preserve results from unaffected stacks."
+rationale: "Incomplete data cannot establish a passing result."
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Handle AWS failures" }
+acceptanceCriteria:
+  - id: FR-014-01
+    description: "Exercise SDK throttling retries and verify isolated read failures return exit code 1."
+    verificationMethod: test
+---
+id: FR-015
+name: "Trace result inputs (ISO/IEC 25010 compatibility)"
+description: "Report the package version and SHA-256 of each input file used for the plan, templates and snapshot."
+rationale: "Users need to identify the inputs behind a result."
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Trace result inputs" }
+acceptanceCriteria:
+  - id: FR-015-01
+    description: "Compare hashes with file bytes for single stacks, plans, repeated steps, cached nested templates and snapshots. Omit unread files."
+    verificationMethod: test
+---
+id: FR-016
+name: Maintainability (ISO/IEC 25010)
+description: "Link every source declaration to design and keep one mapping table for action requirements. Exercise the same interface across supported Node and OS versions (compatibility). Measure whether tests detect changes to decisions and classify every surviving mutation."
+rationale: Untracked rules drift from their tests.
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Maintainability (ISO/IEC 25010)" }
+acceptanceCriteria:
+  - id: FR-016-01
+    description: "Check every declaration and outer test against the specification and passing results. Check that action mappings have unique keys in a single table."
+    verificationMethod: test
+  - id: FR-016-02
+    description: "Build and pass the test suite on Linux with Node.js 24.24.0 and 26."
+    verificationMethod: test
+---
+id: FR-017
+name: Failure modes
+description: "Prioritize missed replacement and deletion above all other failures. Preserve confidentiality (ISO/IEC 25010 security) and report incomplete reads."
+rationale: A wrong verdict can cause irreversible loss or disrupt delivery.
+type: non-functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Failure modes" }
+acceptanceCriteria:
+  - id: FR-017-01
+    description: "A denied required action prevents a pass."
+    verificationMethod: test
+  - id: FR-017-02
+    description: "Highest severity: identify replacement and removal and warn about possible replacement."
+    verificationMethod: test
+  - id: FR-017-03
+    description: "Certain grants in the finite model never cause a false block."
+    verificationMethod: test
+  - id: FR-017-04
+    description: "Terminal drift findings omit configuration values."
+    verificationMethod: test
+  - id: FR-017-05
+    description: "An interrupted stack read returns a nonzero exit code and preserves independent results."
+    verificationMethod: test
+  - id: FR-017-06
+    description: "Parser errors in run and snapshot never expose input values on the terminal or in JSON."
+    verificationMethod: test
+---
+id: FR-018
+name: "Prevent unplanned data loss"
+description: "Block unacknowledged deletions and replacements only for listed types and operations. Warn on possible covered replacements. Report unreviewed deletions and definite or possible replacements in Unchecked without changing the verdict."
+rationale: Successful deployment can still destroy customer data or leave an empty replacement.
+type: functional
+priority: must
+confirmation: confirmed
+basis:
+  - { kind: decision, ref: "Product scope", note: "Data loss" }
+acceptanceCriteria:
+  - id: FR-018-01
+    description: "A plan must explicitly acknowledge covered destructive changes with a reason. Other checks remain independent."
+    verificationMethod: test

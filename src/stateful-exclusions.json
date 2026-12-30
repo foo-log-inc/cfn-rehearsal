@@ -1,0 +1,328 @@
+[
+  {
+    "reason": "These resources configure network routing.",
+    "types": [
+      "AWS::EC2::LocalGatewayRouteTable",
+      "AWS::EC2::RouteTable",
+      "AWS::EC2::TransitGatewayPolicyTable",
+      "AWS::EC2::TransitGatewayRouteTable",
+      "AWS::EC2::TransitGatewayMulticastDomain"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-localgatewayroutetable.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-routetable.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-transitgatewaypolicytable.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-transitgatewayroutetable.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-transitgatewaymulticastdomain.html"
+    ]
+  },
+  {
+    "reason": "The cluster provides endpoints for routing control operations.",
+    "types": [
+      "AWS::Route53RecoveryControl::Cluster"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53recoverycontrol-cluster.html"
+    ]
+  },
+  {
+    "reason": "DAX caches data from DynamoDB tables.",
+    "types": [
+      "AWS::DAX::Cluster"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-dax-cluster.html"
+    ]
+  },
+  {
+    "reason": "An ECS cluster groups tasks and services.",
+    "types": [
+      "AWS::ECS::Cluster"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/clusters.html"
+    ]
+  },
+  {
+    "reason": "This resource groups nodes that run channels on customer hardware.",
+    "types": [
+      "AWS::MediaLive::Cluster"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-medialive-cluster.html"
+    ]
+  },
+  {
+    "reason": "These resources configure event or media delivery to separate destinations.",
+    "types": [
+      "AWS::CloudWatch::MetricStream",
+      "AWS::CustomerProfiles::EventStream",
+      "AWS::MediaConnect::FlowMediaStream",
+      "AWS::Pinpoint::EventStream",
+      "AWS::QLDB::Stream",
+      "AWS::CloudTrail::Channel",
+      "AWS::Config::DeliveryChannel",
+      "AWS::Kinesis::Channel"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudwatch-metricstream.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-customerprofiles-eventstream.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-mediaconnect-flowmediastream.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-eventstream.html",
+      "https://docs.aws.amazon.com/cdk/api/v2/docs/aws-cdk-lib.aws_qldb.CfnStream.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudtrail-channel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-config-deliverychannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-kinesis-channel.html"
+    ]
+  },
+  {
+    "reason": "Stream files are stored in S3.",
+    "types": [
+      "AWS::IoT::Stream"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iot-stream.html"
+    ]
+  },
+  {
+    "reason": "These definitions reference external data sources.",
+    "types": [
+      "AWS::CleanRooms::ConfiguredTable",
+      "AWS::DataBrew::Dataset"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-cleanrooms-configuredtable-tablereference.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-databrew-dataset-input.html"
+    ]
+  },
+  {
+    "reason": "These resources configure domain associations or identify a target domain.",
+    "types": [
+      "AWS::Amplify::Domain",
+      "AWS::Cognito::UserPoolDomain",
+      "AWS::SecurityAgent::TargetDomain"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-amplify-domain.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cognito-userpooldomain.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-securityagent-targetdomain.html"
+    ]
+  },
+  {
+    "reason": "These resources configure identity and access boundaries.",
+    "types": [
+      "AWS::EC2::VerifiedAccessInstance"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-verifiedaccessinstance.html"
+    ]
+  },
+  {
+    "reason": "These resources define notification methods or message delivery settings.",
+    "types": [
+      "AWS::DevOpsGuru::NotificationChannel",
+      "AWS::FMS::NotificationChannel",
+      "AWS::SSMContacts::ContactChannel",
+      "AWS::Pinpoint::ADMChannel",
+      "AWS::Pinpoint::APNSChannel",
+      "AWS::Pinpoint::APNSSandboxChannel",
+      "AWS::Pinpoint::APNSVoipChannel",
+      "AWS::Pinpoint::APNSVoipSandboxChannel",
+      "AWS::Pinpoint::BaiduChannel",
+      "AWS::Pinpoint::EmailChannel",
+      "AWS::Pinpoint::GCMChannel",
+      "AWS::Pinpoint::SMSChannel",
+      "AWS::Pinpoint::VoiceChannel"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devopsguru-notificationchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-fms-notificationchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ssmcontacts-contactchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-admchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-apnschannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-apnssandboxchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-apnsvoipchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-apnsvoipsandboxchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-baiduchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-emailchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-gcmchannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-smschannel.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pinpoint-voicechannel.html"
+    ]
+  },
+  {
+    "reason": "This selection specifies which stacks to analyze.",
+    "types": [
+      "AWS::DevOpsGuru::ResourceCollection"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-devopsguru-resourcecollection.html"
+    ]
+  },
+  {
+    "reason": "This resource enables standby monitoring on an existing instance.",
+    "types": [
+      "AWS::EC2::SqlHaStandbyDetectedInstance"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-sqlhastandbydetectedinstance.html"
+    ]
+  },
+  {
+    "reason": "This channel configures video distribution.",
+    "types": [
+      "AWS::IVS::Channel"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ivs-channel.html"
+    ]
+  },
+  {
+    "reason": "This resource applies traffic policy settings to DNS records.",
+    "types": [
+      "AWS::Route53::TrafficPolicyInstance"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-route53-trafficpolicyinstance.html"
+    ]
+  },
+  {
+    "reason": "This resource registers an endpoint with Cloud Map.",
+    "types": [
+      "AWS::ServiceDiscovery::Instance"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-servicediscovery-instance.html"
+    ]
+  },
+  {
+    "reason": "This resource configures queries to a location data provider.",
+    "types": [
+      "AWS::Location::PlaceIndex"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-location-placeindex.html"
+    ]
+  },
+  {
+    "reason": "These resources define deployment settings, policies, versions or routing.",
+    "types": [
+      "AWS::Lambda::Permission",
+      "AWS::Lambda::Alias",
+      "AWS::Lambda::EventSourceMapping",
+      "AWS::Lambda::Url",
+      "AWS::IAM::Role",
+      "AWS::IAM::Policy",
+      "AWS::IAM::RolePolicy",
+      "AWS::IAM::ManagedPolicy",
+      "AWS::IAM::InstanceProfile",
+      "AWS::CloudWatch::Alarm",
+      "AWS::CloudWatch::Dashboard",
+      "AWS::Logs::MetricFilter",
+      "AWS::Logs::SubscriptionFilter",
+      "AWS::Events::Rule",
+      "AWS::Scheduler::Schedule",
+      "AWS::SNS::Subscription",
+      "AWS::SNS::TopicPolicy",
+      "AWS::SQS::QueuePolicy",
+      "AWS::S3::BucketPolicy",
+      "AWS::EC2::SecurityGroup",
+      "AWS::EC2::SecurityGroupIngress",
+      "AWS::EC2::SecurityGroupEgress",
+      "AWS::EC2::Route",
+      "AWS::EC2::SubnetRouteTableAssociation",
+      "AWS::ApiGateway::Deployment",
+      "AWS::ApiGateway::Method",
+      "AWS::ApiGateway::Resource",
+      "AWS::ApiGateway::Stage",
+      "AWS::ApiGatewayV2::Integration",
+      "AWS::ApiGatewayV2::Route",
+      "AWS::ApiGatewayV2::Stage",
+      "AWS::ECS::Service",
+      "AWS::ECS::TaskDefinition",
+      "AWS::CodeDeploy::DeploymentGroup",
+      "AWS::ElasticLoadBalancingV2::Listener",
+      "AWS::ElasticLoadBalancingV2::ListenerRule",
+      "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "AWS::CloudFront::CachePolicy",
+      "AWS::CloudFront::OriginAccessControl"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-permission.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-alias.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-eventsourcemapping.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-lambda-url.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-role.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-policy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-rolepolicy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-managedpolicy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-iam-instanceprofile.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudwatch-alarm.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudwatch-dashboard.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-logs-metricfilter.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-logs-subscriptionfilter.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-events-rule.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-scheduler-schedule.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sns-subscription.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sns-topicpolicy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-sqs-queuepolicy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-s3-bucketpolicy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-securitygroup.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-securitygroupingress.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-securitygroupegress.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-route.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ec2-subnetroutetableassociation.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigateway-deployment.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigateway-method.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigateway-resource.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigateway-stage.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigatewayv2-integration.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigatewayv2-route.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-apigatewayv2-stage.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ecs-service.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-ecs-taskdefinition.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-codedeploy-deploymentgroup.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingv2-listener.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingv2-listenerrule.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-elasticloadbalancingv2-targetgroup.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-cachepolicy.html",
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudfront-originaccesscontrol.html"
+    ]
+  },
+  {
+    "reason": "Nested resources are checked individually.",
+    "types": [
+      "AWS::CloudFormation::Stack"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-cloudformation-stack.html"
+    ]
+  },
+  {
+    "reason": "Associated migration tasks must be deleted first.",
+    "types": [
+      "AWS::DMS::ReplicationInstance"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/dms/latest/APIReference/API_DeleteReplicationInstance.html"
+    ]
+  },
+  {
+    "reason": "Deleting the channel preserves the delivered Iceberg table.",
+    "types": [
+      "AWS::MSK::Channel"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/msk/latest/developerguide/msk-data-delivery-iceberg-delete.html"
+    ]
+  },
+  {
+    "reason": "Access grants and locations must be deleted first.",
+    "types": [
+      "AWS::S3::AccessGrantsInstance"
+    ],
+    "sources": [
+      "https://docs.aws.amazon.com/AmazonS3/latest/API/API_control_DeleteAccessGrantsInstance.html"
+    ]
+  }
+]

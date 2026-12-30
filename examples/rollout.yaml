@@ -1,0 +1,12 @@
+role: arn:aws:iam::123456789012:role/CfnDeploy
+steps:
+  - stacks:
+      - stack: storage
+        template: storage.yaml
+  - stacks:
+      - stack: app
+        template: app.yaml
+        parameters: {Stage: test}
+  - stacks:
+      - stack: old
+        delete: true

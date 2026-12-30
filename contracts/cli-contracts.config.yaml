@@ -1,0 +1,13 @@
+version: 0.1.0
+input:
+  files: [contracts/cli-contract.yaml]
+generators:
+  typescript:
+    enabled: true
+    output: src/generated
+    templates: builtin:typescript
+    options:
+      emitTypes: true
+      emitValidators: true
+      emitProgram: true
+      emitClient: false

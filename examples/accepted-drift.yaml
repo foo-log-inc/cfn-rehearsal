@@ -1,0 +1,8 @@
+stacks:
+  - stack: compute
+    template: worker.yaml
+acceptedDrift:
+  - stack: compute
+    resource: Worker
+    path: /Runtime
+    reason: The deployment system manages runtime upgrades

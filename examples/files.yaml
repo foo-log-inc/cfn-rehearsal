@@ -1,0 +1,6 @@
+Resources:
+  Files:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: sample-app-files
+      Tags: [{Key: Project, Value: test}]

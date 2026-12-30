@@ -1,0 +1,8 @@
+role: arn:aws:iam::123456789012:role/CfnDeploy
+names: {data: sample-data}
+apps:
+  - runsAs: app/Worker
+    sources: [worker.ts]
+stacks:
+  - {stack: app, template: worker.yaml}
+  - {stack: sample-data, template: files.yaml}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t">How cfn-rehearsal works</title>
+<desc id="d">cfn-rehearsal reads your templates and the current state of AWS. It evaluates each step against the state left by the previous step, asks the IAM policy simulator about permissions, and reports PASS, INDETERMINATE or BLOCKED.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#57606a"/></marker></defs>
+<rect x="1" y="1" width="958" height="398" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<g fill="#f6f8fa" stroke="#d0d7de"><rect x="28" y="60" width="190" height="104" rx="10"/><rect x="28" y="206" width="190" height="104" rx="10"/></g>
+<g fill="#1f2328"><text x="44" y="88" font-size="17" font-weight="600">Your files</text><text x="44" y="206" dy="28" font-size="17" font-weight="600">AWS, read only</text></g>
+<g fill="#57606a" font-size="14"><text x="44" y="114">CloudFormation, SAM</text><text x="44" y="133">or CDK output</text><text x="44" y="152">Rollout plan (optional)</text><text x="44" y="260">Deployed stacks</text><text x="44" y="279">IAM roles and policies</text><text x="44" y="298">Exports, parameters</text></g>
+<rect x="258" y="28" width="452" height="282" rx="12" fill="#eef5ff" stroke="#0969da" stroke-width="1.5"/>
+<text x="278" y="58" font-size="18" font-weight="700" fill="#0550ae">cfn-rehearsal</text>
+<g fill="#ffffff" stroke="#8c959f"><rect x="278" y="84" width="118" height="112" rx="9"/><rect x="425" y="84" width="118" height="112" rx="9"/><rect x="572" y="84" width="118" height="112" rx="9"/></g>
+<g font-size="16" font-weight="600" fill="#1f2328" text-anchor="middle"><text x="337" y="110">Step 1</text><text x="484" y="110">Step 2</text><text x="631" y="110">Step 3</text></g>
+<g font-size="13" fill="#57606a" text-anchor="middle"><text x="337" y="131">create storage</text><text x="484" y="131">create app</text><text x="631" y="131">delete old</text></g>
+<g font-size="14" font-weight="700" text-anchor="middle"><rect x="300" y="152" width="74" height="26" rx="13" fill="#dafbe1"/><text x="337" y="170" fill="#116329">PASS</text><rect x="439" y="152" width="90" height="26" rx="13" fill="#ffebe9"/><text x="484" y="170" fill="#a40e26">BLOCKED</text><rect x="579" y="146" width="104" height="38" rx="13" fill="#dafbe1"/><text x="631" y="162" fill="#116329" font-size="11.5">PASS if step 2</text><text x="631" y="177" fill="#116329" font-size="11.5">succeeds</text></g>
+<g stroke="#57606a" stroke-width="1.8" fill="none" marker-end="url(#a)"><path d="M396 140H423"/><path d="M543 140H570"/><path d="M218 112H256"/><path d="M218 258H256"/><path d="M710 169H742"/></g>
+<text x="484" y="224" font-size="14" fill="#1f2328" text-anchor="middle">Each step starts from the state the previous step leaves.</text>
+<g font-size="14" fill="#57606a" text-anchor="middle"><text x="484" y="256">Changes · references · name conflicts</text><text x="484" y="278">Deployment and application permissions</text></g>
+<rect x="348" y="338" width="272" height="40" rx="10" fill="#fff8e5" stroke="#d4a72c"/>
+<text x="484" y="363" font-size="14" font-weight="600" fill="#4d2d00" text-anchor="middle">IAM policy simulator (AWS)</text>
+<g stroke="#57606a" stroke-width="1.8" fill="none"><path d="M470 310V335" marker-end="url(#a)"/><path d="M498 338V313" marker-end="url(#a)"/></g>
+<rect x="744" y="60" width="188" height="218" rx="10" fill="#f6f8fa" stroke="#d0d7de"/>
+<text x="760" y="88" font-size="17" font-weight="600" fill="#1f2328">Result</text>
+<g font-size="14" font-weight="700"><text x="760" y="118" fill="#116329">PASS</text><text x="760" y="144" fill="#a40e26">BLOCKED</text><text x="760" y="170" fill="#7d4e00">INDETERMINATE</text></g>
+<g font-size="14" fill="#57606a"><text x="760" y="204">Every problem at once</text><text x="760" y="226">Exit code for CI</text><text x="760" y="248">JSON report</text></g>
+<text x="744" y="363" font-size="14" font-weight="600" fill="#1f2328">Nothing is deployed.</text>
+</svg>

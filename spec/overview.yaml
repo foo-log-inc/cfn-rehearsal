@@ -1,0 +1,92 @@
+preview: |
+  Use Node.js 24.24.0 or later. To see the commands without installing locally, run `npx @foo-log-inc/cfn-rehearsal@{version} --help`.
+
+  To try the examples, start in an empty directory.
+
+  ```sh
+  npm init -y
+  npm install @foo-log-inc/cfn-rehearsal@{version}
+  cp -R node_modules/@foo-log-inc/cfn-rehearsal/examples .
+  ```
+
+  If you have the release archive, replace the install command with `npm install ./foo-log-inc-cfn-rehearsal-{version}.tgz`.
+
+  Configure AWS credentials and a region for the caller. Replace the sample role ARN in `examples/rollout.yaml` with your CloudFormation execution role ARN. The caller reads AWS state and simulates permissions without deploying the plan.
+
+  ```sh
+  npx --no-install cfn-rehearsal run examples/rollout.yaml --json result.json
+  ```
+
+  Both templates request the log group name `/sample/test`. With new stacks, an available name and sufficient permissions, step 2 reports a conflict with step 1. Expect `BLOCKED` and exit code 1. Existing stacks and permissions can change the findings.
+
+  To use the API, save the following as `rehearse.mjs` and run `node rehearse.mjs`. For TypeScript, install `@types/node` as a development dependency.
+
+  ```ts
+  import { run } from '@foo-log-inc/cfn-rehearsal';
+
+  const plan = 'examples/rollout.yaml';
+  const response = await run({ plan }, { json: 'result.json' });
+  if ('stdout' in response) process.stdout.write(response.stdout);
+  if (response.stderr) console.error(response.stderr);
+  process.exitCode = response.exitCode;
+  ```
+
+  The library also exports `drift`, `snapshot` and the types `Plan` and `Result`. The rollout example deliberately proposes a duplicate log group name.
+
+features:
+  - requirement: FR-001
+    text: "**Rehearses the whole rollout.** Each step starts from the state the previous step leaves."
+  - requirement: FR-001
+    text: "**Collects findings in one run.** It also names the earlier step that caused a problem."
+  - requirement: FR-002
+    text: "**Finds missing deployment permissions.** It evaluates the execution role's policies and permissions boundary."
+  - requirement: FR-009
+    text: "**Checks application access.** Declare what your code uses, and it checks the role your code runs as."
+  - requirement: FR-001
+    text: "**Works out the deployment order.** It derives dependencies from exports, outputs and application declarations."
+  - requirement: FR-009
+    text: "**Detects drift.** It compares deployed stacks with their templates, including inline role policies."
+  - requirement: FR-004
+    text: "**Shows uncertainty.** A required check it cannot decide is `INDETERMINATE`, not `PASS`. Review the `Unchecked` lines too."
+  - requirement: FR-002
+    text: "**Reads only.** It creates no change sets and deploys nothing."
+  - requirement: FR-005
+    text: "**Uses your existing templates.** CloudFormation, SAM and synthesized CDK output all work."
+  - requirement: FR-006
+    text: "**Fits CI.** It returns exit codes and writes a JSON report."
+
+limitations:
+  - "**Deploy or repair resources.** CloudFormation does that."
+  - "**Guarantee success.** The checks cover two service value rules. Other service value rules, service quotas, custom resource logic and other runtime failures are outside their scope."
+  - "**Read resource policies, KMS key policies or organization policies (SCPs and RCPs).** These can still deny access after a `PASS`."
+  - "**Read your code to find AWS calls.** It checks only what you declare."
+  - "**Validate template syntax or company rules.** Use cfn-lint and CloudFormation Guard."
+  - "**Fetch nested templates from remote URLs.** It warns about them instead."
+
+columns:
+  - name: cfn-rehearsal
+    url: https://github.com/foo-log-inc/cfn-rehearsal/blob/main/spec/design.yaml
+  - name: Change sets
+    ref: cs
+    url: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html
+    note: ¹
+  - name: Drift detection
+    ref: dd
+    url: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-stack-drift.html
+    note: ²
+  - name: cfn-lint
+    ref: cl
+    url: https://github.com/aws-cloudformation/cfn-lint
+  - name: IAM policy simulator
+    ref: ps
+    url: https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_testing-policies.html
+validation: https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/validate-stack-deployments.html
+rows:
+  - ["Shows which resources change", "✅", "✅", "–", "–", "–"]
+  - ["Carries results from one stack to the next", "✅", "Nested stacks only", "–", "–", "–"]
+  - ["Checks the deployment role's permissions", "✅", "–", "–", "–", "You list the actions"]
+  - ["Checks an application's access to resources", "✅ As declared", "–", "–", "–", "You list the actions"]
+  - ["Finds changes made outside CloudFormation", "✅", "✅ Drift-aware mode", "✅", "–", "–"]
+  - ["Checks property names and types", "–", "✅", "–", "✅", "–"]
+  - ["Checks service quotas and non-empty buckets", "–", "✅", "–", "–", "–"]
+  - ["Creates anything in AWS", "No", "A change set", "No", "No", "No"]

@@ -1,0 +1,21 @@
+Region: us-east-1
+CREATE storage
+CREATE app
+DELETE old
+Step 1: PASS
+  storage: PASS
+    create Logs (AWS::Logs::LogGroup)
+    info Logs create: 2 permissions not needed because the associated properties are absent: logs:PutRetentionPolicy, logs:AssociateKmsKey
+Step 2: BLOCKED
+  app: BLOCKED
+    create AppLogs (AWS::Logs::LogGroup)
+    info AppLogs create: 2 permissions not needed because the associated properties are absent: logs:PutRetentionPolicy, logs:AssociateKmsKey
+    error /sample/test already in use by storage (from step 1)
+Step 3: PASS if step 2 succeeds
+  old: PASS
+Unchecked values storage: Logs
+Unchecked values app: AppLogs
+Checked: replacements, dataLoss, executionPermissions, references, names, capabilities, storageDecrease, sqsMappingTimeout, applicationPermissions
+Not checked: drift
+  Other service value rules, service quotas, organization policies (SCPs/RCPs), resource policies, custom resource logic
+BLOCKED — errors: 1, warnings: 0

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 230" role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif">
+<title id="t">Where cfn-rehearsal fits</title>
+<desc id="d">cfn-lint checks the template while you write. cfn-rehearsal checks the whole rollout before you deploy. CloudFormation deploys. cfn-rehearsal drift checks that AWS still matches afterwards.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#57606a"/></marker></defs>
+<rect x="1" y="1" width="958" height="228" rx="14" fill="#ffffff" stroke="#d0d7de"/>
+<g font-size="14" font-weight="600" fill="#57606a" text-anchor="middle"><text x="129" y="42">1. Write</text><text x="363" y="42">2. Rehearse</text><text x="597" y="42">3. Deploy</text><text x="831" y="42">4. Operate</text></g>
+<g fill="#f6f8fa" stroke="#d0d7de"><rect x="29" y="58" width="200" height="140" rx="11"/><rect x="497" y="58" width="200" height="140" rx="11"/></g>
+<g fill="#eef5ff" stroke="#0969da" stroke-width="1.8"><rect x="263" y="58" width="200" height="140" rx="11"/><rect x="731" y="58" width="200" height="140" rx="11"/></g>
+<g stroke="#57606a" stroke-width="1.8" marker-end="url(#a)"><path d="M229 128H261"/><path d="M463 128H495"/><path d="M697 128H729"/></g>
+<g font-size="16.5" font-weight="700" text-anchor="middle"><text x="129" y="94" fill="#1f2328">cfn-lint</text><text x="363" y="94" fill="#0550ae">cfn-rehearsal run</text><text x="597" y="94" fill="#1f2328">CloudFormation</text><text x="831" y="94" fill="#0550ae">cfn-rehearsal drift</text></g>
+<g font-size="15" fill="#1f2328" text-anchor="middle"><text x="129" y="130">Is this template</text><text x="129" y="150">valid?</text><text x="363" y="130">Will every step</text><text x="363" y="150">go through?</text><text x="597" y="130">Change the</text><text x="597" y="150">resources.</text><text x="831" y="130">Does AWS still match</text><text x="831" y="150">the templates?</text></g>
+<g font-size="13" fill="#57606a" text-anchor="middle"><text x="129" y="182">no AWS access</text><text x="363" y="182">read only</text><text x="597" y="182">writes</text><text x="831" y="182">read only</text></g>
+</svg>

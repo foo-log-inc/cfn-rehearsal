@@ -1,0 +1,71 @@
+name: Specification and CLI contract
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24.24.0', '26']
+    runs-on: ubuntu-24.04
+    env:
+      COVERAGE: ${{ matrix.node == '24.24.0' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: env.COVERAGE == 'true'
+        run: npm run validate
+      - run: npm run generate
+      - if: env.COVERAGE == 'true'
+        run: git diff --exit-code -- README.md docs
+      - run: npm run build
+      - if: env.COVERAGE != 'true'
+        run: npm test
+      - name: Test with coverage and JUnit
+        if: env.COVERAGE == 'true'
+        shell: bash
+        env:
+          NO_COLOR: '1'
+        run: |
+          mkdir -p build
+          # cli-contracts tests the four shared runtime files. Measure this project, including generated program.js, without npm itself.
+          node --test --experimental-test-coverage --test-coverage-lines=98.46 --test-coverage-branches=94.93 \
+            --test-coverage-include='dist/**/*.js' --test-coverage-include='scripts/*.mjs' \
+            --test-coverage-exclude=dist/generated/bc/cli-parser.js --test-coverage-exclude=dist/generated/bc/cli-program.js \
+            --test-coverage-exclude=dist/generated/program-parser.js --test-coverage-exclude=dist/generated/program-runtime.js \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=build/results.xml test/*.test.mjs | tee build/coverage
+          awk -F'|' '
+            $1 ~ / (changes|data-loss|execution-role|ledger|permissions|simulation|template)\.js *$/ {
+              if ($2+0 < 100 || $3+0 < 100) {
+                print "Coverage regression:", $0
+                failed=1
+              }
+              seen[$1]=1
+            }
+            END { if (length(seen)!=7 || failed) exit 1 }
+          ' build/coverage
+      - name: Check implementation and passing tests
+        if: env.COVERAGE == 'true'
+        shell: bash
+        run: |
+          npx --no-install speckeeper check | tee build/check.txt
+          grep -Eq 'Requirements: [1-9][0-9]*,' build/check.txt
+          grep -Eq 'Coverage of design items: ts [1-9][0-9]*/' build/check.txt
+          grep -Eq 'Coverage of acceptance criteria verified by test: [1-9][0-9]*/' build/check.txt

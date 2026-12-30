@@ -1,0 +1,1354 @@
+id: DI-001
+title: "Plan consistency"
+statement: "Only structural plan errors stop the run before any AWS calls. Collect invalid YAML or structure, missing required fields, empty steps, duplicate stack names within a step and missing template files in planErrors. Report missing or invalid parameters, deletion of an absent stack, out-of-order exports and template evaluation errors as findings on the affected stack. Continue through the last step."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Plan consistency" }
+acceptanceCriteria:
+  - id: DI-001-01
+    description: "Each structural fault stops before any AWS call. For a structurally valid plan with a missing parameter, an invalid value, an absent deletion target, an early import and an invalid template expression, expect empty planErrors, all five findings and a final step result."
+    verificationMethod: test
+---
+id: DI-002
+title: "Stack operations"
+statement: "Start each stack from its current template and parameters. Infer CREATE for a new stack and UPDATE for an existing one. An explicit deletion has neither a template nor parameters. Treat REVIEW_IN_PROGRESS as an absent stack with an informational note. Skip template and resource reads for it. Check [stack status](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/view-stack-events.html) at first use. Reject updates in terminal non-updatable states and warn for operations in progress or updates from CREATE_FAILED or UPDATE_FAILED that depend on [failure options](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/stack-failure-options.html). Assume earlier steps succeeded. Termination protection survives updates and prevents deletion."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Stack operations" }
+acceptanceCriteria:
+  - id: DI-002-01
+    description: "Run a plan that adds, revises and then deletes one stack. Expect CREATE, UPDATE and DELETE in that order. Reject deletion with a template or parameters."
+    verificationMethod: test
+---
+id: DI-003
+title: "Step visibility"
+statement: "Evaluate every stack against the same state at the start of its step. Carry the combined changes forward only at the step boundary."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Step visibility" }
+acceptanceCriteria:
+  - id: DI-003-01
+    description: "A consumer cannot import an export created by a peer in the same step in either ordering. Moving the consumer one step later resolves the import."
+    verificationMethod: test
+---
+id: DI-004
+title: "Continuing after a problem"
+statement: "Report independent problems through the last step. Carry forward calculable changes from a blocked step as if it had succeeded. Do not repeat its failure on dependent steps. Identify the originating step for downstream failures such as a permission removed earlier. A dependency on a change that cannot be calculated is INDETERMINATE and identifies the originating step. Otherwise, an unknown exported value alone does not trigger a warning."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Continuing after a problem" }
+acceptanceCriteria:
+  - id: DI-004-01
+    description: "An invalid first template leaves a later operation on that stack undecidable with a link to the first step. A separate final stack still reports its own collision."
+    verificationMethod: test
+---
+id: DI-005
+title: "Verdicts and conditional passes"
+statement: "Use the most severe verdict across findings for a stack, across stacks for a step and across steps for the run. BLOCKED (error) takes precedence over INDETERMINATE (warning), then PASS. A definite failure includes a conclusive REQUIRED denial, name collision, missing reference, invalid export change, template error or parameter error. An uncertain outcome includes a POSSIBLE denial, missing evaluation inputs, unsupported constructs or an unresolved value that affects the result. Findings with severity none do not affect the verdict. A clean step following any BLOCKED or INDETERMINATE steps is a CONDITIONAL_PASS. Record all those earlier step numbers in conditionalOnSteps and display “PASS if step 2 succeeds” for a single dependency on step 2. Conditional passes never override earlier verdicts."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Verdicts and conditional passes" }
+acceptanceCriteria:
+  - id: DI-005-01
+    description: "An independent clean step after a warning in step 1 and an error in step 2 has conditionalOnSteps [1, 2] and verdict CONDITIONAL_PASS. The run is BLOCKED and exits 1. With only a warning in step 2, the next clean step displays “PASS if step 2 succeeds” and the run is INDETERMINATE."
+    verificationMethod: test
+---
+id: DI-006
+title: "Simulated inventory"
+statement: "Track creations, changes and removals of physical names, ARNs, exports, imports, SSM names, roles, policies and boundaries between steps. Store the execution role left by each stack operation for the next step. Removing a stack clears its role association."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Simulated inventory" }
+acceptanceCriteria:
+  - id: DI-006-01
+    description: "Update a stack with a new execution role, then omit the role on the next update. The second step uses the new role. Deleting and recreating the stack does not revive the previous association."
+    verificationMethod: test
+---
+id: DI-007
+title: "Parameter resolution"
+statement: "Overlay explicit values on existing values for updates, honor defaults, and keep masked NoEcho values unresolved until supplied."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Parameter resolution" }
+acceptanceCriteria:
+  - id: DI-007-01
+    description: "A partial update retains a previous parameter and uses the default for a new parameter. A masked value remains unknown until the plan provides it."
+    verificationMethod: test
+---
+id: DI-008
+title: "Parameter diagnostics"
+statement: "Report missing required parameters and AllowedValues violations. Check SSM parameter keys against AllowedValues. Warn when a constrained value is unresolved, or when an inherited masked value has a changed AllowedValues constraint. Group undeclared explicit parameters by stack. Exclude values inherited from an earlier template from this last check."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Parameter diagnostics" }
+acceptanceCriteria:
+  - id: DI-008-01
+    description: "Supply two unknown keys, one disallowed value and omit a required parameter. Expect one grouped unknown-key finding and both other findings. An obsolete inherited value adds none."
+    verificationMethod: test
+---
+id: DI-009
+title: "Stack tags"
+statement: "Inherit existing stack tags on omission and replace the entire map when supplied. A changed tag map updates taggable resources. Assume taggable when the schema omits tagging.taggable."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Stack tags" }
+acceptanceCriteria:
+  - id: DI-009-01
+    description: "Omitting tags leaves resources unchanged. Clearing existing tags updates resources with true or missing taggability and skips a resource with tagging.taggable set to false."
+    verificationMethod: test
+---
+id: DI-010
+title: "Resource membership"
+statement: "Normalize singleton and list inputs consistently for intrinsics, policies and application checks. Evaluate Conditions independently on both templates, including supported SAM expansions. Create resources entering the active set and delete those leaving it. A stack creation or deletion covers its entire active set."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Resource membership" }
+acceptanceCriteria:
+  - id: DI-010-01
+    description: "Flip one condition on and another off. Expect one create and one delete, with unchanged active resources unaffected."
+    verificationMethod: test
+---
+id: DI-011
+title: "Uncertain conditions"
+statement: "For an unresolved deployed condition, use ListStackResources when at least one resource directly names the condition. Exclude DELETE_COMPLETE and DELETE_SKIPPED rows. All present means true and all absent means false. Share the result across resource and output conditions, nested conditions and Fn::If. With mixed membership, keep only observed resources and warn. Without direct evidence, warn only for unresolved text loss. For masked or SSM inputs and other unknowns, compare the original expressions and inputs. Include an unresolved proposed resource for analysis and warn."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Uncertain conditions" }
+acceptanceCriteria:
+  - id: DI-011-01
+    description: "An unknown condition on an absent current resource and proposed resource yields a candidate creation plus a condition finding and no pass."
+    verificationMethod: test
+---
+id: DI-012
+title: "Change detection"
+statement: "Compare evaluated Properties, tags, UpdatePolicy, Metadata, DeletionPolicy and UpdateReplacePolicy. Ignore only `Metadata.SamResourceId` on both sides and treat empty Metadata as absent. Only property or tag changes can require replacement. A different resource type at the same logical ID is a template error. Record the change as `invalid`."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Change detection" }
+acceptanceCriteria:
+  - id: DI-012-01
+    description: "Changing Metadata or a removal policy alone never causes replacement. Equivalent evaluated inputs do not change the resource. A type swap produces an invalid change and a template error finding."
+    verificationMethod: test
+---
+id: DI-013
+title: "Comparison of unresolved values"
+statement: "Use the same comparison for changes, replacements and exported values. Compare resolved values first, representing unknown parts with a wildcard and reason. Compare leaves independently. For equal uncertain values or evaluated values that match only after replacing each proposed non-ASCII code point with a question mark in a GetTemplate or snapshot comparison, also compare source expressions, dependent parameter values and defaults, Mappings and Conditions. Allow the same substitution in source expressions, Mappings and Conditions, but compare parameter inputs without substitution. List affected resources in Unchecked and retain uncertain changes under DI-091. Later steps compare the original proposed characters. An unresolved difference alone is uncertain, while any definite difference establishes a change. Compare scalar parameter values as strings."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Comparison of unresolved values" }
+acceptanceCriteria:
+  - id: DI-013-01
+    description: "Two identical unresolved expressions with equal inputs compare equal. A changed mapping or condition changes the comparison. A changed unused parameter alone does not."
+    verificationMethod: test
+---
+id: DI-014
+title: "Transitive parameter dependencies"
+statement: "Trace references through intrinsic arguments, substitution strings and variable maps, mappings and nested condition references, including conditions used by Fn::If. Report definite resource cycles as errors and potential cycles or self references as warnings. Show only the logical IDs along a closed path."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Transitive parameter dependencies" }
+acceptanceCriteria:
+  - id: DI-014-01
+    description: "Changing a parameter reached only through a nested conditional or substitution variable changes an otherwise identical unresolved expression."
+    verificationMethod: test
+  - id: DI-014-02
+    description: "Block circular resource dependencies, ignore inactive paths and warn about uncertain cycles without disclosing values."
+    verificationMethod: test
+---
+id: DI-015
+title: "SSM parameter refresh"
+statement: "For `AWS::SSM::Parameter::Value` inputs, compare the previous `DescribeStacks` ResolvedValue with the current value. Treat an equal value as unchanged and a difference as a change. If comparison is impossible, or a property contains an unversioned `{{resolve:ssm:...}}` reference, apply the uncertain change rule. A different parameter name alone does not establish a change in the resolved value. Refresh comparisons after simulated parameter writes and removals. A reader in the same step as a writer retains an unknown comparison for that name in either order."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "SSM parameter refresh" }
+acceptanceCriteria:
+  - id: DI-015-01
+    description: "At a create-only path an equal value causes no replacement and a changed value requires replacement. Exercise all plausible outcomes for an unavailable comparison and an unversioned dynamic reference."
+    verificationMethod: test
+---
+id: DI-016
+title: "Replacement paths"
+statement: "Use createOnlyProperties of the transformed type, including nested and wildcard array paths. For changes to conditionalCreateOnlyProperties apply the uncertain change rule. Read each side under its original property names, mapping StateMachineName to Name and StateMachineType to Type for SAM state machines."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Replacement paths" }
+acceptanceCriteria:
+  - id: DI-016-01
+    description: "Changing a create-only field of the second array element or the SAM state machine name triggers replacement. A conditional path with a possible update and replacement checks both."
+    verificationMethod: test
+---
+id: DI-017
+title: "Dependent changes"
+statement: "Propagate replacements through Ref and Fn::GetAtt until stable. In-place updates preserve Ref and attributes in the schema primary identifier. For updates, propagate only Fn::GetAtt references to attributes that are not known to be stable. A create-only property referencing a replacement requires replacement. A property or tag change requiring an update on a type without an update handler requires replacement. Changes confined to resource attributes do not invoke a missing update handler."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Dependent changes" }
+acceptanceCriteria:
+  - id: DI-017-01
+    description: "Changing only Lambda code does not replace an AWS::Lambda::Permission using Ref. An update can affect an unstable attribute but preserves known stable attributes. A replacement propagates through a create-only reference."
+    verificationMethod: test
+---
+id: DI-018
+title: "Removal policies"
+statement: "Use DeletionPolicy for removal and UpdateReplacePolicy for the old instance during replacement. Retain suppresses the delete handler in both cases. RetainExceptOnCreate applies only to DeletionPolicy. Snapshot still uses delete permissions, including only the snapshot actions listed there."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Removal policies" }
+acceptanceCriteria:
+  - id: DI-018-01
+    description: "On removal, Retain and RetainExceptOnCreate suppress delete. On replacement, only Retain suppresses delete. Snapshot invokes delete checks without adding actions."
+    verificationMethod: test
+---
+id: DI-019
+title: "Physical name collisions"
+statement: "Index deployed names after template evaluation. Scope security group names by VPC and share the table namespace between DynamoDB tables and global tables. Compare explicit physical names within each namespace, including exports and SSM names. Match security group names and IAM role, user, group and managed policy names case-insensitively. Detect reuse of the old name when replacing a named resource and compare names proposed by different stacks in the same step. A complete writable, create-only primary identifier establishes a definite collision. A definite collision requires all components to be known. Warn when unresolved names could match a claim in the plan or ledger and no component rules out the match. Warn when two references use the same generated identifier from the same stack, logical resource and generation. Distinct generated identifiers do not collide. Extract deployed target group, load balancer and secret names from their ARNs without service-assigned suffixes. For an inferred name, warn only when replacing the same logical resource within the same scope. Lambda aliases are scoped to functions and ECS services to clusters. [Target group names](https://docs.aws.amazon.com/elasticloadbalancing/latest/APIReference/API_CreateTargetGroup.html) and [load balancer names](https://docs.aws.amazon.com/elasticloadbalancing/latest/APIReference/API_CreateLoadBalancer.html) are each unique per account and region. Check complete explicit primary identifiers on creation and renamed replacement with Cloud Control after applying ledger claims, releases and retention. Resolve complete ARNs and queue URLs from known names. Report confirmed conflicts as errors and aggregate inconclusive reads by stack. For explicit names with generated identifiers, compare listed secret, ELBv2 load balancer and target group names within the account and region and security group names within each VPC. Use returned names first and only documented identifier formats as fallback. For unchecked names use the registered name property or, only for unregistered types, Name or the type name followed by Name. Group unsupported names and pending deletion gaps in Unchecked. Report security group lists above 200 rows as too many to compare in the same notice."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Physical name collisions" }
+acceptanceCriteria:
+  - id: DI-019-01
+    description: "Security groups with the same name collide only within a VPC. Two stacks claiming the same name in the same namespace in one step collide in either order. Distinct namespaces do not collide. A released name is available, a retained name remains occupied and external lookups omit both. Check case-insensitive VPC scope, identifier fallback, pending deletion and unsupported types."
+    verificationMethod: test
+---
+id: DI-020
+title: "External references"
+statement: "Look up imported exports, roles and SSM parameters at the start of the step. Match SSM references by name or ARN, including the ARN corresponding to a recorded name. An unknown import name cannot pass. SSM input parameters must exist before the operation. Local resources can satisfy dynamic references. An export from a failed evaluation is uncertain and identifies the originating step."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "External references" }
+acceptanceCriteria:
+  - id: DI-020-01
+    description: "Resolve a parameter by either name or ARN. Report a missing role, a missing parameter and an import name derived from a masked parameter separately."
+    verificationMethod: test
+---
+id: DI-021
+title: "Exports in use"
+statement: "Block removal or a known value change while another stack imports an export. Flag uncertain differences as undecidable. Track importers across steps. Treat a ListImports response indicating no imports as an empty list."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Exports in use" }
+acceptanceCriteria:
+  - id: DI-021-01
+    description: "Changing an imported export fails until a preceding step removes the last import. The no-imports response permits removal. An unresolved export difference remains indeterminate."
+    verificationMethod: test
+---
+id: DI-022
+title: "Export dependencies"
+statement: "Even for equal output expressions, treat references to created, replaced or deleted resources as changed. On update, distinguish stable attributes such as known names and ARNs from potentially changing Fn::GetAtt attributes."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Export dependencies" }
+acceptanceCriteria:
+  - id: DI-022-01
+    description: "With a live importer, replacing the referenced resource blocks the export. Updating it preserves a known stable attribute and flags an unknown attribute as uncertain."
+    verificationMethod: test
+---
+id: DI-023
+title: "AWS access"
+statement: "Use the AWS SDK for JavaScript v3 with the requested profile and region. The [AWS operation list](https://github.com/foo-log-inc/cfn-rehearsal/blob/main/spec/aws-operations.json) defines the data reads and policy simulation calls. A complete snapshot replaces the data reads. Use Cloud Control GetResource once per distinct candidate. Only ResourceNotFoundException establishes absence. Share a paginated ListResources scan per eligible type across steps. Preserve matches on partial failure and warn for unconfirmed absence. For security groups, collect distinct identifiers without names before fetching details. Read at most five concurrently for lists up to 200 rows. Above that limit skip detail requests."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: decision, ref: "Design decision", note: "AWS access" }
+acceptanceCriteria:
+  - id: DI-023-01
+    description: "Compare the actions in the CI example with the operation list. Recorded SDK calls for capture and rehearsal use only these operations, with zero change sets, writes or AWS CLI subprocesses. Ordinary updates and replay make zero GetResource calls. Check multi-page scans and omission on ordinary updates. Exercise 200 and 201 rows across pages, duplicate IDs and partial failures."
+    verificationMethod: test
+---
+id: DI-024
+title: "Environment snapshot"
+statement: "Record stack names confirmed absent at capture and distinguish empty stacks awaiting change set execution. On replay warn when first-use status or deletion protection for a deletion is missing. Before replay, reject the plan if an operation or output reference names a stack neither recorded nor confirmed absent. Capture account, region, partition, stack templates, status and termination protection when available, parameters, resources, tags, outputs, exports, relevant importers, SSM comparison outcomes and type schemas. Capture execution roles and the resource roles used in service and application checks, including their policies and permissions boundaries. Request `GetTemplate` with `TemplateStage: Original` to avoid including SAM-generated resources twice. Accept templates and schemas as text or objects. Require both account and region. The default partition is `aws`. Record previous capabilities and lookup outcomes by type and identifier. Keep only the missing action when known, discarding response properties and exception text. Store listing outcomes per candidate without inventory rows or continuation tokens. Preserve the skipped comparison outcome for oversized security group lists."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Environment snapshot" }
+acceptanceCriteria:
+  - id: DI-024-01
+    description: "Verify the request selects Original for a SAM stack. Equivalent live and captured inputs with identical simulation replies produce the same changes and findings. Omitting account or region fails. Missing lookup outcomes produce a warning on replay. Verify list results survive replay and unrelated names stay out of snapshots."
+    verificationMethod: test
+---
+id: DI-025
+title: "Focused discovery"
+statement: "Fetch schemas for current and proposed types, including generated resources. Read importers only for affected exports. Fetch policies for execution roles and for resource roles used in service and application checks. For other referenced roles, check existence without reading their policies. Request referenced SSM parameters without decryption. For SSM input comparisons, persist only equality, inequality or an unknown result alongside the name. Never store either compared value in the snapshot."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Focused discovery" }
+acceptanceCriteria:
+  - id: DI-025-01
+    description: "An unrelated export causes no ListImports call. Both removed and generated types have schemas. The snapshot distinguishes equal, different and unknown comparisons without containing the old or current SSM value."
+    verificationMethod: test
+---
+id: DI-026
+title: "Read efficiency"
+statement: "Run independent reads concurrently and reuse connections. Share the distinct type iterator across at most three concurrent DescribeType readers. Use adaptive SDK retries with up to six attempts and ten sockets per endpoint for CloudFormation, IAM and SSM. Include the operation name in AWS errors. Share identical simulation requests within a run. Batch concurrent actions that share identity policies, boundary, context and resource ARNs. Follow IsTruncated and Marker through the last page. On InvalidInput, bisect only the affected batch until the incompatible actions are isolated. Send wildcard actions separately. Treat InvalidInput or ValidationError for such an action as a missing result."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002, FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Read efficiency" }
+acceptanceCriteria:
+  - id: DI-026-01
+    description: "Hold two independent reads open and observe both started before either resolves. A second read can reuse the connection. Duplicate simulation inputs trigger one request. Forty compatible actions require one probe and one role request with single-page responses. A failing action is isolated without changing successful decisions."
+    verificationMethod: test
+  - id: DI-026-02
+    description: "For 1, 5, 20 and 40 existing empty stacks adding one log group each under one role with one inline policy, observe at most 5S+6 calls. Check operation counts and overlapping registry requests separately. Record elapsed time with simulated latency outside CI."
+    verificationMethod: test
+---
+id: DI-027
+title: "Handler actions"
+statement: "Select permissions from registry handlers for each change. Map known S3 API names to their IAM actions and deduplicate actions within each handler. Accept hyphens in action names. Exclude only the empty string and the S3 access log operation s3:REST.PUT.OBJECT. Warn with the name of any other unrecognized action. Count exclusions and unrecognized names across all public handlers in check:aws. Require a unique Create or Delete action matching the resource type name, ignoring case. For creation, try Put when Create is absent. Treat ordinary creation as possible for RDS restores and replicas or DynamoDB table imports. Use create and applicable delete permissions on replacement. On any update, omit only Tag and Untag actions declared by tagging.permissions when the tag path is absent or points to Tags and both effective tag maps have identical known string keys and values. Retain the handler and source for each dependency or target mapping. Permissions for read handlers and the permission to run the SAM transform are outside the rehearsal."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Handler actions" }
+acceptanceCriteria:
+  - id: DI-027-01
+    description: "A replacement with distinct create, update and delete actions checks the create and delete sets only. An unchanged resource triggers no handler requests."
+    verificationMethod: test
+---
+id: DI-028
+title: "Property dependencies"
+statement: "Use sourced mappings to record whether a relevant property is specified. Use only proposed settings on creation and only current settings on deletion, including during replacement. On creation, mapped removal actions are possible when the setting is present. On deletion, mapped actions are possible for present settings and unnecessary for absent ones. The primary resource deletion remains required. For a definite property change on update, require Delete, Disassociate, Untag, Detach and Remove only on removal (including detachment for a definite change of Device), and Create only on addition. Require other writes when the property remains or is added, and on removal only if no removal action is mapped to that property. Require mapped reads even on removal. CodeBuild webhook operations depend on Triggers.Webhook being true. Match boolean values case-insensitively and treat unrecognized values as unknown. Otherwise keep the action possible, including when presence or change is uncertain. For log groups, DataProtectionPolicy makes CreateLogDelivery, TagDeliveryStream and PutResourcePolicy possible without inspecting destinations. ResourcePolicyDocument independently requires PutResourcePolicy when added or changed. Lambda code uses GetObject for unversioned S3 objects and GetObjectVersion for a specified version. In the latter case, GetObject is also possible. EC2 volume attachment depends on Volumes. Unresolved references inside a specified property do not make its presence uncertain. Merge stack and resource tags on each side, giving resource tags precedence. On update compare tags by key and Volumes by VolumeId. Compare keys and values as strings after replacing each non-ASCII character on both sides with a question mark as in GetTemplate. If distinct keys on either side collapse to the same key, leave the actions possible. Require UntagRole or DetachVolume for removed keys, TagRole or AttachVolume for new keys or definite value changes, and PutBucketTagging for either direction. Except for actions already omitted by DI-027, unchanged nonempty collections, unresolved keys or collections and uncertain value changes leave the corresponding actions possible. Empty collections on both sides need no action. On creation use only the proposed merged tags. Require tagging for any nonempty set even with unresolved keys, and omit it for an empty set. Keep mapped IAM role operations possible when any role source is present on either relevant side. For DynamoDB Table, omit CreateTableReplica, AssociateTableReplica, Scan, Query, GetItem, PutItem, UpdateItem, DeleteItem and BatchWriteItem outside imports. Omit KMS CreateGrant, DescribeKey, ListAliases, RevokeGrant, Encrypt and Decrypt only when neither SSESpecification nor ImportSourceSpecification is present on either relevant side. Leave GlobalTable and service-linked role checks unchanged. Use Lambda version settings, alias update policies, function capacity providers and SLO exclusion windows to identify dependent actions. RUM reads remain possible unless both SLI forms omit MetricSource, KeyAttributes and CompositeSliConfig before and after the change. Restrict direct-only role tag mappings to declared resources and generated child resources. ObjectLockEnabled also requires s3:PutBucketVersioning for bucket creation."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Property dependencies" }
+acceptanceCriteria:
+  - id: DI-028-01
+    description: "Removing one role tag or volume requires UntagRole or DetachVolume respectively. Changing only a tag value requires TagRole and leaves UntagRole possible. Unchanged stack tags do not require tagging on update. An implicit SAM execution role retains its own tag behavior and does not inherit a direct-only exemption."
+    verificationMethod: test
+---
+id: DI-029
+title: "Action targets"
+statement: "Use a sourced type and action ARN pattern where available. Derive resource ARNs from the [AWS CDK ARN templates](https://github.com/cdklabs/awscdk-service-spec/blob/07f4e29654905cbb7360b7d8d1c385891fcd559c/sources/ArnTemplates/arn-templates.json) and supplement service-specific patterns. For Lambda aliases, use the deployment configuration of a matching CodeDeploy deployment group in the same template, otherwise leave that target unresolved. For updates with a local SAM CodeUri, assume packaging reuses the previous S3 bucket with an unknown object key. Use the Lambda code object for S3 reads and the hosted zone ID for Route 53 record sets. Leave unrelated service targets unresolved without a mapping. Substitute partition, region, account and properties. Use a referenced physical ARN's last name segment and a wildcard for an unknown fragment. Apply the wildcard uncertainty rule to partially resolved targets as well as `*`."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Action targets" }
+acceptanceCriteria:
+  - id: DI-029-01
+    description: "For a scaling target, the alarm action uses the matching target-tracking alarm pattern. An ARN-valued reference contributes its final name segment. Known prefixes survive an unknown suffix."
+    verificationMethod: test
+---
+id: DI-030
+title: "Policy assignment targets"
+statement: "Target the receiving role, user or group ARN for inline policy writes and managed policy attachments. Supply iam:PolicyARN per managed policy for attachment and detachment. Use local role paths. During updates, check Attach for added policies and Detach for removed policies. Apply the same difference to recipients of a policy."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Policy assignment targets" }
+acceptanceCriteria:
+  - id: DI-030-01
+    description: "Two managed policies on one role yield distinct policy context entries. An inline group policy write targets the group ARN."
+    verificationMethod: test
+---
+id: DI-031
+title: "Action applicability"
+statement: "For unmapped actions, except role passing, policy assignment and custom resource service tokens, test applicability to the resource ARN using a simulation with an unrestricted identity, no boundary and no context. Batch these probes by resource using the same rules as role requests. Use the execution role's ARN-specific result when the probe allows it."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Action applicability" }
+acceptanceCriteria:
+  - id: DI-031-01
+    description: "An allowed probe selects the role simulation on the resource ARN. A mapped action skips the probe. A Lambda-backed custom resource targets its ServiceToken."
+    verificationMethod: test
+---
+id: DI-032
+title: "Wildcard fallback"
+statement: "If the applicability probe returns implicitDeny, explicitDeny or InvalidInput, use the execution role's result on * and explain the fallback. A missing probe result leaves the action undecidable."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Wildcard fallback" }
+acceptanceCriteria:
+  - id: DI-032-01
+    description: "For each fallback response the finding identifies * and the reason. A missing response does not select a favorable result."
+    verificationMethod: test
+---
+id: DI-033
+title: "Denial labels"
+statement: "Preserve implicitDeny and explicitDeny. A conclusive explicitDeny for a required operation is an error. Treat an otherwise conclusive implicitDeny as an error only for the primary Create or Put action on the resource being created, or for actions in iam, ec2, rds, cloudwatch, states, ecs, elasticloadbalancing, route53, cloudfront, cognito-idp, scheduler, autoscaling or apigateway. For other required operations, warn because a resource policy may grant access. Label a necessary operation REQUIRED. Use POSSIBLE only when evidence does not establish whether it is needed. When a sourced mapping limits an operation to a specified property and neither the old nor the new resource specifies it, record the denial as NOT_REQUIRED with severity none. Include effective stack tags when checking tag operations."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-002]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Denial labels" }
+acceptanceCriteria:
+  - id: DI-033-01
+    description: "A LogGroup without RetentionInDays on either side records a denied logs:PutRetentionPolicy as NOT_REQUIRED with severity none. A denial without evidence of applicability is POSSIBLE. A conclusively denied required operation is an error."
+    verificationMethod: test
+---
+id: DI-034
+title: "Role selection"
+statement: "Prefer the stack override, then the plan role, then the execution role left by the preceding operations on this stack. Initialize that state from the existing stack. Use the single-stack role argument as an override. An undetermined role yields INDETERMINATE. Fail if the known execution trust unambiguously omits cloudformation.amazonaws.com. Do not infer absence from conditional, wildcard or unresolved trust. Accept regional CloudFormation service principals. Match generated roles only by recorded physical ID. For each execution role, evaluate every subset of independent policy calls in the step. Apply puts before deletes for a shared key so cleanup can leave it absent. Apply version choices to both attachments and boundaries. Read the prior document from the inventory, then the deployed resource template. Warn if neither supplies it. Removing either declaration of a shared attachment detaches the policy. Ignore changes unrelated to the execution role. Ignore statement IDs and ordering. Keep other inventory references intact. If more than 16 distinct states are reachable, the recipient differs only in case or the change is unresolved, warn once per consuming stack without simulation.\n\n```yaml\nrelations: [previous, self, peer, parent, child]\nprevious: Use only the state left by earlier steps.\nsame: Include the consumer itself, peers, parents, children and siblings.\nunits:\n  put: Put an inline policy per owning resource.\n  remove: Delete an inline policy per owning resource.\n  version: Switch a managed policy version in one call.\n  attach: Attach a managed policy.\n  detach: Detach a managed policy.\n  boundary: Set, replace or remove the boundary in one call.\n  trust: Report definite initial absence as an error and loss of trust during the step as a warning.\n  role: Warn for deletion or replacement in the same step.\ndecisions:\n  allAllowed: Preserve the grant.\n  allDenied: Preserve the denial.\n  mixed: Warn only for the affected action.\n  unknown: Warn when evaluation is inconclusive.\nownership:\n  routes: [logical, stack, parent-child, siblings]\n  subjects:\n    inline: gap\n    attachment: gap\n    attached-policy: collision\n    boundary-policy: collision\n    role: collision\n  collision: A named managed policy or role cannot be created while its prior name is in use.\n```"
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Role selection" }
+acceptanceCriteria:
+  - id: DI-034-01
+    description: "Change the role in step 1 and omit both overrides in step 2. The new role applies in step 2. A stack override takes priority over the plan default. A new stack without a role cannot pass."
+    verificationMethod: test
+---
+id: DI-035
+title: "Policy inputs"
+statement: "Simulate the executing role with its current inline and attached identity policies and permissions boundary from the step's inventory. Limit conclusions to these inputs. SCPs, session policies and unprovided resource policies are outside the simulation."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Policy inputs" }
+acceptanceCriteria:
+  - id: DI-035-01
+    description: "Replacing a managed policy or boundary in a preceding step changes the corresponding simulation input. Distinct roles retain their own documents."
+    verificationMethod: test
+---
+id: DI-036
+title: "Simulation identity"
+statement: "Identify a simulation by the normalized identity documents, boundary, action, resource ARN and context entries. Group by the same fields except action for transport. Match responses by EvalActionName regardless of order or page. A missing action has no result. Use the SHA-256 of the normalized JSON for recorded test keys."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Simulation identity" }
+acceptanceCriteria:
+  - id: DI-036-01
+    description: "Object key ordering leaves the key unchanged. Changing only the boundary or a context value yields a different key."
+    verificationMethod: test
+---
+id: DI-037
+title: "Simulation context"
+statement: "Supply aws:PrincipalArn, aws:PrincipalAccount, aws:RequestedRegion and iam:PermissionsBoundary when known and applicable. Use the service endpoint’s region for single-endpoint services and the request region for regional operations. The table covers the commercial AWS partition. For updates and deletions, supply known existing stack and resource tags as aws:ResourceTag values for taggable resources. Read the tag field from tagging.tagProperty when it names a direct property, defaulting to Tags if omitted. A missing schema or a nested path cannot establish that a tag is absent. Whenever the target is *, omit the original resource’s tags. Omit an unknown endpoint region.\n\n| Service | Endpoint region | Source |\n|---|---|---|\n| IAM | us-east-1 | [IAM endpoints](https://docs.aws.amazon.com/general/latest/gr/iam-service.html) |\n| CloudFront | us-east-1 | [CloudFront endpoints](https://docs.aws.amazon.com/general/latest/gr/cf_region.html) |\n| Route 53 | us-east-1 | [Route 53 endpoints](https://docs.aws.amazon.com/general/latest/gr/r53.html) |\n| Organizations | us-east-1 | [Endpoints](https://docs.aws.amazon.com/general/latest/gr/ao.html) |\n| Global Accelerator | us-west-2 | [Endpoints](https://docs.aws.amazon.com/general/latest/gr/global_accelerator.html) |\n| ARC recovery control configuration and readiness | us-west-2 | [Endpoints](https://docs.aws.amazon.com/general/latest/gr/arc.html) |\n| Network Manager | us-west-2 | [Endpoints](https://docs.aws.amazon.com/general/latest/gr/network_manager.html) |\n| Billing Conductor | us-east-1 | [Endpoints](https://docs.aws.amazon.com/general/latest/gr/billingconductor.html) |\n| Cost Explorer, Budgets and Data Exports | us-east-1 | [Endpoints](https://docs.aws.amazon.com/general/latest/gr/billing.html) |\n\nFor services without a confirmed single request region, including Shield and Chatbot, omit the key and warn only if it affects a decision. AWS User Notifications uses regional endpoints and AWS User Notifications Contacts uses us-east-1 ([endpoints](https://docs.aws.amazon.com/general/latest/gr/notifications.html)). Unlisted services use the stack region. List them under Unchecked per stack only for actions matched by a RequestedRegion condition. Report reviewed and unreviewed service counts in check:aws."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Simulation context" }
+acceptanceCriteria:
+  - id: DI-037-01
+    description: "From us-west-2, check that regional operations use us-west-2 while each listed endpoint uses us-east-1. A generated role creation includes its declared boundary ARN."
+    verificationMethod: test
+---
+id: DI-038
+title: "Passing roles"
+statement: "Use the role targeted by the resource. For a mapped role, iam:PassRole is possible on deletion and required on creation, including the create handler of a replacement. On update a mapped iam:PassRole remains REQUIRED. Supply iam:PassedToService from the sourced principal mapping only in the aws partition. Omit this key for unmapped types and other partitions. Use * for an unmapped role target. Apply wildcard uncertainty to the role target whenever any ARN fragment is unknown."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Passing roles" }
+acceptanceCriteria:
+  - id: DI-038-01
+    description: "A mapped type in aws targets its role and supplies its principal. Another partition omits the key. An unmapped type uses * without a principal."
+    verificationMethod: test
+---
+id: DI-039
+title: "Unresolved grants"
+statement: "Apply the same handling to identity and boundary documents from previous steps. Unknown Allow action or resource values cannot match. An unresolved Allow condition cannot grant access. Treat dynamic references as unresolved fragments."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Unresolved grants" }
+acceptanceCriteria:
+  - id: DI-039-01
+    description: "An unknown ARN, dynamic reference or condition cannot supply the only grant for an operation. A separate fully known grant remains available."
+    verificationMethod: test
+---
+id: DI-040
+title: "Unresolved denials"
+statement: "In Deny statements, keep wildcards for unknown Resource or Action fragments, make unresolved NotResource and NotAction exclusions nonmatching, and omit unresolved conditions. Avoid broadening Allow exclusions from unknown values."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Unresolved denials" }
+acceptanceCriteria:
+  - id: DI-040-01
+    description: "Inspect simulation inputs for each unresolved field. Unknown exclusions never exempt a target from a denial or expand a grant. A known condition remains intact."
+    verificationMethod: test
+---
+id: DI-041
+title: "String policy documents"
+statement: "If an unresolved JSON policy built with Fn::Sub or Fn::Join cannot localize its unknowns, disregard its Allow statements and treat wildcard-bearing Deny values as unresolved."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: record, ref: "reference implementation", note: "String policy documents" }
+acceptanceCriteria:
+  - id: DI-041-01
+    description: "An uncertain string document supplies no grant. Its affected denials use the unresolved-value rules. A fully resolved string document retains its grants."
+    verificationMethod: test
+---
+id: DI-042
+title: "Generated name patterns"
+statement: "Keep an automatic stack-logicalId-* name pattern only when the pattern survives and all uncertainty comes from those generated names. Losing a pattern through selection or splitting also affects a combined string document."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Generated name patterns" }
+acceptanceCriteria:
+  - id: DI-042-01
+    description: "An intact generated name retains its prefix. Combining it with a split value that lost its pattern invokes unresolved-value handling."
+    verificationMethod: test
+---
+id: DI-043
+title: "Substitution diagnostics"
+statement: "Identify substitutions that affected a denial and mark the result INDETERMINATE. For InvalidInput after substitution, report the substitution, reason and how to retry with a known ARN."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Substitution diagnostics" }
+acceptanceCriteria:
+  - id: DI-043-01
+    description: "A denial dependent on a substituted value produces a warning with its reason. A conclusive denial independent of substitutions keeps its original classification."
+    verificationMethod: test
+---
+id: DI-044
+title: "Missing inputs"
+statement: "Report missing schemas, missing handler permissions, missing managed policy documents, non-object policy documents and absent identity policies. A missing update handler follows the replacement rule."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Missing inputs" }
+acceptanceCriteria:
+  - id: DI-044-01
+    description: "Remove each input independently. Expect a finding identifying the missing or malformed input and no pass. A missing update handler instead checks replacement."
+    verificationMethod: test
+---
+id: DI-045
+title: "Simulation completeness"
+statement: |-
+  Consider only unprovided Condition keys and policy variables in matching identity and boundary statements. Ignore unrelated MissingContextValues at both the top level and in ResourceSpecificResults. Compare names case-insensitively. Ignore literal escapes and include variables with defaults. Exclude a known absent iam:PermissionsBoundary on role operations and non-AWS resource tags known absent on update or deletion. Unresolved values and aws: prefixed tags remain uncertain.
+
+  When context is missing, recheck an allowed result without affected Allow statements and without conditions on affected Deny statements. Replace affected variable resources with * and remove variable entries from NotResource. If no exclusions remain, use Resource * instead. Warn if the grant no longer holds. For explicit or implicit denials with missing keys, regardless of whether AWS reports them, reverse the transformation, dropping affected Deny statements and relaxing affected Allow statements. Warn if access becomes possible. Drop empty documents. An empty identity or configured boundary cannot grant access. Do not repeat the simulation when no context is missing. A denial affected by substituted values or an unresolved target remains indeterminate. InvalidInput and missing results cannot establish a pass.
+
+  Warn for partial wildcard action matches in either policy set. For grants, consider Deny Action, Deny NotAction and Allow NotAction. For denials, consider Allow Action, Deny Action and Deny NotAction. Partial matches share a service, do not cover the entire action and have literal prefixes before the first * or ? where one starts with the other.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Simulation completeness" }
+acceptanceCriteria:
+  - id: DI-045-01
+    description: "A required operation denied because a context key is missing at either level produces a warning naming the key. An unresolved target that affects a denial also produces a warning. A definite denial remains an error."
+    verificationMethod: test
+---
+id: DI-046
+title: "Wildcard uncertainty"
+statement: "For any unresolved target, including a partially known ARN containing `*` or a fallback to `*`, an allowed result is INDETERMINATE if an applicable identity or boundary statement has an overlapping Deny Resource or Allow NotResource. For a target of * and a different literal ARN service with a fixed resource type, probe applicability using the current region and account for wildcard fields. Also probe an empty field when the service supports an empty region or account and that field is a wildcard. Substitute x, x/x, x/x/x, x:x and x/x:x for resource wildcards and policy variables, using the same replacement throughout each candidate. For elasticloadbalancing, route53-recovery-control, apigateway, kafka, wisdom, wafv2, apprunner, sso and vpc-lattice, keep the warning without probing if a resource wildcard occurs before the end of the path. Add candidates completing fixed path segments for elasticloadbalancing, route53-recovery-control, apigateway and wafv2. Exclude a pattern only if all distinct candidates return implicitDeny. Keep the warning if any pattern remains or a probe fails. Complete missing trailing ARN fields with stars. Two case-sensitive ARN patterns overlap if they match a common string. Treat policy variables as stars, a question mark as one character and a star as zero or more characters, including colons within the resource. When both ARNs have literal partition and service fields and each account field is empty, exactly twelve digits or a single star, match the first five fields individually and the rest as a single resource, assuming resource names never embed a colon-delimited account and resource type that would let a wildcard cross those boundaries. Otherwise compare the whole strings. For an automatically derived service action with target * only, use the ARN partition and action service as the comparison prefix. Keep * unchanged for simulation, template changes and declared application actions. A denial that depends on the unresolved target is also INDETERMINATE. The standard trailing :* on a log group ARN is not an unresolved name."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Wildcard uncertainty" }
+acceptanceCriteria:
+  - id: DI-046-01
+    description: "Test a partial ARN and a fully unknown target. Each overlapping scoped Deny Resource or Allow NotResource prevents a pass even after an allowed simulation. A statement for an unrelated action has no effect."
+    verificationMethod: test
+---
+id: DI-047
+title: "Matching fallback statements"
+statement: "Match Action case-insensitively with `*` and `?` wildcards. For NotAction, consider actions outside its exclusions. A Deny scoped only to `*` has no resource restriction."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Matching fallback statements" }
+acceptanceCriteria:
+  - id: DI-047-01
+    description: "A mixed-case glob matches the intended action. An exclusion in NotAction removes that match. A Deny covering all resources does not trigger the restricted-resource warning."
+    verificationMethod: test
+---
+id: DI-048
+title: "Unsupported template constructs"
+statement: "Report transforms other than SAM and AWS::LanguageExtensions, Fn::Transform including AWS::Include, unresolved loops, remote nested templates and custom resources without a Lambda function ARN as ServiceToken. Include unsupported constructs in the current template when updating or deleting a stack."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Unsupported template constructs" }
+acceptanceCriteria:
+  - id: DI-048-01
+    description: "Each unsupported construct produces an explicit finding and prevents a pass. A Lambda function ARN alone does not trigger the custom-resource limitation."
+    verificationMethod: test
+---
+id: DI-049
+title: "Unsupported SAM settings"
+statement: "Report Function AutoPublishAliasAllProperties, and StateMachine AutoPublishAlias and DeploymentPreference, including values from Globals. Skip expansion of the affected parent."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Unsupported SAM settings" }
+acceptanceCriteria:
+  - id: DI-049-01
+    description: "Try each option directly and through Globals. Expect an unsupported finding and no children from that parent."
+    verificationMethod: test
+---
+id: DI-050
+title: "Unsupported SAM children"
+statement: "Flag unknown event types, conditional Fn::If destinations in EventInvokeConfig and PropagateTags when children are generated. Skip only the unsupported event for an unknown event type. Flag Connectors on any resource even under a false condition."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Unsupported SAM children" }
+acceptanceCriteria:
+  - id: DI-050-01
+    description: "A supported event beside an unknown event still expands. A false-condition resource with Connectors and each unsupported destination or tag configuration produce findings."
+    verificationMethod: test
+---
+id: DI-051
+title: "Undefined references"
+statement: "Check logical IDs and parameters in every resource attribute, DependsOn and output Ref, Fn::GetAtt and Fn::Sub expressions, even in inactive branches. Exempt names prefixed by a SAM logical ID. Skip this check when unsupported constructs prevent expansion."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Undefined references" }
+acceptanceCriteria:
+  - id: DI-051-01
+    description: "An undefined ID inside an unused Fn::If branch is reported. A generated SAM alias is exempt. An unsupported template reports the unsupported construct without spurious undefined IDs."
+    verificationMethod: test
+---
+id: DI-052
+title: "Inactive targets"
+statement: "Report active resources and outputs that reference resources excluded by false conditions through Ref, Fn::GetAtt, Fn::Sub or DependsOn. Ignore unselected branches and avoid asserting absence when the source, branch or target condition is unknown."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Inactive targets" }
+acceptanceCriteria:
+  - id: DI-052-01
+    description: "An active dependency on an excluded target fails. Moving it to the unselected branch removes the finding. An unresolved condition yields no definite absence claim."
+    verificationMethod: test
+---
+id: DI-053
+title: "Evaluation errors"
+statement: "Report invalid template evaluations, including an out-of-range Fn::Select index, without relying on that evaluation in a later step."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: record, ref: "reference implementation", note: "Evaluation errors" }
+acceptanceCriteria:
+  - id: DI-053-01
+    description: "A bad index identifies the affected stack. A later operation depending on its unknown state remains undecidable while independent checks still run."
+    verificationMethod: test
+---
+id: DI-054
+title: "One-stack entry point"
+statement: "Normalize the single-stack form to one step containing one stack. See the [CLI reference](cli-reference.md) for accepted inputs. Repeated --capability values form the stack list. An explicit stack list replaces the plan default, including an empty list. Missing IAM capabilities in an explicit list block deployment. Missing AUTO_EXPAND in an explicit list warns because change sets ignore it. With no list, warn only about newly introduced requirements absent from previous acknowledgements. If required capabilities are implicit and no capability warning applies, list the affected stacks once in Unchecked without changing verdicts, counts or exit status."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: decision, ref: "Design decision", note: "One-stack entry point" }
+acceptanceCriteria:
+  - id: DI-054-01
+    description: "Compare the normalized inputs, findings and verdict with an equivalent one-step plan using two parameters and an explicit role. Check omitted, empty and overridden lists. Verify ordinary updates with unchanged requirements pass even without previous acknowledgements. Verify one shared notice in JSON and terminal output only for implicit acknowledgements without a capability warning."
+    verificationMethod: test
+---
+id: DI-055
+title: "Template input"
+statement: "Resolve template paths relative to the plan file. Load JSON and YAML with CloudFormation shorthand tags. Process synthesized CDK templates as ordinary CloudFormation. AWS::CDK::Metadata requires no IAM operations."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Template input" }
+acceptanceCriteria:
+  - id: DI-055-01
+    description: "Equivalent JSON and YAML templates produce the same changes from another working directory. A synthesized template needs no CDK command and its AWS::CDK::Metadata triggers no permission simulation."
+    verificationMethod: test
+---
+id: DI-056
+title: "SAM globals"
+statement: "Merge supported Function Globals and StateMachine PropagateTags by map key, prepend global list elements and prefer local scalar values. Replace Function Architectures as a whole. Include inherited references in existence, export order and importer checks."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM globals" }
+acceptanceCriteria:
+  - id: DI-056-01
+    description: "A local function overrides the global architecture and inherits a global import. A missing global SSM reference is reported. A later exporter produces an order finding."
+    verificationMethod: test
+---
+id: DI-057
+title: "SAM expansion model"
+statement: "Follow aws-sam-translator v1.118.0 for supported child logical IDs, types, unevaluated properties, attributes and DependsOn. Include children in changes, permission, name, reference and inventory checks. Resolve Version, Alias, DestinationQueue and DestinationTopic symbols in Ref, Fn::GetAtt and Fn::Sub."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM expansion model" }
+acceptanceCriteria:
+  - id: DI-057-01
+    description: "Compare a supported expansion with synthetic expected resources, including inherited Condition and both removal policies. A child name collision appears in the report."
+    verificationMethod: test
+---
+id: DI-058
+title: "SAM expansion errors"
+statement: "Report generated logical ID collisions and invalid transform inputs. ZIP functions require Runtime and Handler. InlineCode takes precedence over CodeUri. A state machine requires exactly one of Definition and DefinitionUri and cannot specify both Role and Policies. When unknown values prevent determining a child ID, name or existence, explain why and omit the affected expansion."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM expansion errors" }
+acceptanceCriteria:
+  - id: DI-058-01
+    description: "A duplicate ID and simultaneous State and Enabled each fail evaluation. A masked value controlling an alias yields a reason and no fabricated child."
+    verificationMethod: test
+---
+id: DI-059
+title: "SAM function events"
+statement: "Expand Schedule, CloudWatchEvent and EventBridgeRule into an Events rule and Lambda permission, including the queue and queue policy for an SQS dead-letter configuration. Expand SQS, Kinesis and DynamoDB into Lambda event source mappings."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM function events" }
+acceptanceCriteria:
+  - id: DI-059-01
+    description: "Test each event type. The three rule types produce rule and permission pairs, an SQS dead-letter configuration adds both queue resources, and each stream or queue source produces a mapping."
+    verificationMethod: test
+---
+id: DI-060
+title: "SAM state machine events"
+statement: "Expand StateMachine Schedule, CloudWatchEvent and EventBridgeRule into an Events rule and the IAM role used to invoke the state machine. A Schedule with an explicit RoleArn uses that role instead."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM state machine events" }
+acceptanceCriteria:
+  - id: DI-060-01
+    description: "Each supported state machine event yields a rule and invocation role with the expected target and no Lambda permission."
+    verificationMethod: test
+---
+id: DI-061
+title: "SAM invocation destinations"
+statement: "Expand EventInvokeConfig to a Lambda event invoke configuration. Generate a queue or topic for an SQS or SNS destination without an explicit Destination."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM invocation destinations" }
+acceptanceCriteria:
+  - id: DI-061-01
+    description: "An implicit SQS target creates a queue and an implicit SNS target creates a topic. An explicit destination adds neither."
+    verificationMethod: test
+---
+id: DI-062
+title: "SAM versions and aliases"
+statement: "Expand AutoPublishAlias into a Lambda version and alias. Derive the version ID from parameter-resolved Code and the relevant Environment, MemorySize and SnapStart inputs or AutoPublishCodeSha256."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM versions and aliases" }
+acceptanceCriteria:
+  - id: DI-062-01
+    description: "Changing a version input changes the generated version identity according to the translator. An unchanged input retains it. Test the explicit hash variant separately."
+    verificationMethod: test
+---
+id: DI-063
+title: "SAM alias references"
+statement: "Target the alias in rule targets, permission and event source FunctionName, and the invocation configuration Qualifier and DependsOn."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM alias references" }
+acceptanceCriteria:
+  - id: DI-063-01
+    description: "With AutoPublishAlias active, every listed target resolves to the alias. Without the alias, none refers to a generated alias."
+    verificationMethod: test
+---
+id: DI-064
+title: "SAM transform inputs"
+statement: "Resolve transform-time inputs such as alias names, version Code and invocation settings with parameters, defaults, AWS::Region and AWS::Partition. Normalize numeric and boolean parameters to strings. Evaluate Schedule Enabled before resolving intrinsics, following the translator's truthiness behavior."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM transform inputs" }
+acceptanceCriteria:
+  - id: DI-064-01
+    description: "A defaulted alias resolves correctly. A Schedule Enabled reference produces ENABLED even when its referenced value is false. Literal false disables it."
+    verificationMethod: test
+---
+id: DI-065
+title: "SAM parent and role changes"
+statement: "Judge the parent and implicit execution role through their transformed schemas. Do not expand policy templates. Compare generated role inputs separately from other parent changes. Keep unresolved managed policy names as marked values, comparing the names without warning on resolution alone. Report undecidable role conditions and unsupported IgnoreGlobals settings."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: decision, ref: "Design decision", note: "SAM parent and role changes" }
+acceptanceCriteria:
+  - id: DI-065-01
+    description: "An event that changes a generated role policy triggers the role update handler. An event edit leaving the role unchanged does not. Parent and implicit role have no duplicate generated children."
+    verificationMethod: test
+---
+id: DI-066
+title: "SAM role lifecycle"
+statement: "For a Function or StateMachine without Role, model an implicit role with the logical ID suffix Role. Removing Role creates it. Adding Role removes it subject to DeletionPolicy. A RolePath change replaces it subject to UpdateReplacePolicy. Update a continuing role when its generated inputs or stack tags change. These include Policies, Tracing, PermissionsBoundary, Tags and event-derived policies, plus function-specific inputs such as VpcConfig, AssumeRolePolicyDocument, DurableConfig, DeadLetterQueue and EventInvokeConfig. For generated policies, Function VpcConfig and DurableConfig depend on presence and tracing applies unless Disabled. StateMachine tracing requires Enabled to be true. A CodeUri change alone does not update the role. See [SAM resources](https://github.com/aws/serverless-application-model/blob/v1.118.0/samtranslator/model/sam_resources.py#L1008-L1076) and the [state machine generator](https://github.com/aws/serverless-application-model/blob/v1.118.0/samtranslator/model/stepfunctions/generators.py#L221-L250)."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: decision, ref: "Design decision", note: "SAM role lifecycle" }
+acceptanceCriteria:
+  - id: DI-066-01
+    description: "Changing CodeUri alone leaves the implicit role unchanged. Changing generated policies or stack tags updates it. Changing RolePath replaces it. A retained old role has no delete handler."
+    verificationMethod: test
+---
+id: DI-067
+title: "SAM role passing"
+statement: "Treat passing the implicit role as required. Include RolePath in its ARN. Target the new role on creation or replacement, and the recorded role for a continuing role."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: record, ref: "reference implementation", note: "SAM role passing" }
+acceptanceCriteria:
+  - id: DI-067-01
+    description: "Creation and a subsequent path replacement each use their own path in the target ARN. A later update uses the recorded role. A denial is labeled REQUIRED."
+    verificationMethod: test
+---
+id: DI-068
+title: "Readable report"
+statement: "Start with region, stacks and CREATE, UPDATE or DELETE operations. Present every step and stack in plan order with changes, findings and counts. When a property is absent, group the resulting informational messages about unnecessary permissions by resource and handler within each stack and execution role. List operations on one line in first-seen order. Preserve warnings, errors, individual JSON findings, counts and verdicts."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Readable report" }
+acceptanceCriteria:
+  - id: DI-068-01
+    description: "Finish simulated requests out of order. The header and summary retain plan order and include a final step following a blocked step."
+    verificationMethod: test
+---
+id: DI-069
+title: "Machine-readable report"
+statement: "Write the requested JSON result with plan errors, findings, change details and counts. Identify resources, changes, handlers, applicable removal policies and reasons. Permission findings include action, target, decision and dependency information as applicable."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Machine-readable report" }
+acceptanceCriteria:
+  - id: DI-069-01
+    description: "Validate a report containing a replacement and a permission denial against the result schema. Verify its counts and earlier-step attribution against the human report."
+    verificationMethod: test
+---
+id: DI-070
+title: "Exit status and diagnostics"
+statement: "Use the exit codes defined in the [CLI contract](cli-reference.md). Exclude NOT_REQUIRED denials from the verdict. Send a concise input or SDK error to standard error."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Exit status and diagnostics" }
+acceptanceCriteria:
+  - id: DI-070-01
+    description: "A denial with severity none alone exits 0. A POSSIBLE denial or failed SDK call exits 1. Invalid arguments exit 2."
+    verificationMethod: test
+---
+id: DI-071
+title: "Elapsed time"
+statement: "Measure durationMs from the start of the rehearsal through the last evaluation, including AWS reads. Document the result in milliseconds."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Elapsed time" }
+acceptanceCriteria:
+  - id: DI-071-01
+    description: "Advance a controlled clock during a run. Compare the reported duration with the elapsed interval and the unit documented for the result."
+    verificationMethod: test
+---
+id: DI-072
+title: "Offline test coverage"
+statement: "Inject the AWS connection into the simulator. Use synthetic inputs and recorded simulator responses in tests. Keep replay internal to tests. Exclude live snapshots, templates, policies and results from published fixtures."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Offline test coverage" }
+acceptanceCriteria:
+  - id: DI-072-01
+    description: "Run fixture tests without AWS credentials or network access. Verify a recording miss is explicit. The CLI exposes no recording or replay switch."
+    verificationMethod: test
+---
+id: DI-073
+title: "Contract checks"
+statement: "Generate command descriptions, argument and option documentation and exit codes from the CLI contract. Use embedoc to include tested fixtures. Validate the specifications and contract, check regeneration, build and run tests with pinned dependencies in CI."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-008]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Contract checks" }
+acceptanceCriteria:
+  - id: DI-073-01
+    description: "An unchanged checkout regenerates without a diff. An edited generated reference is detected. A contract violation fails validation before release."
+    verificationMethod: test
+---
+id: DI-074
+title: "Runtime packages"
+statement: "Use only four AWS SDK for JavaScript v3 clients (CloudFormation for stack and schema reads, Cloud Control for explicit resource identifiers, IAM for role reads and simulation, SSM for parameter lookups) and yaml for template and plan parsing as direct runtime dependencies. Use the clients’ default credential resolution and profile option. Leave signing, retries and credential resolution to the SDK. Node has no built-in CloudFormation YAML parser. Keep specification, code generation, compilation and test tooling in devDependencies."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-007]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Runtime packages" }
+acceptanceCriteria:
+  - id: DI-074-01
+    description: "Install production dependencies only after building. Load the generated modules and resolve both a default and a named profile from synthetic configuration for each client. No generated module or compiled file imports a development package at runtime."
+    verificationMethod: test
+---
+id: DI-075
+title: "Argument parsing"
+statement: "Generate the CLI with cli-contracts using only Node.js built-ins. Forward the parsed command arguments, options, region and profile to the library. Write the resulting output and set process.exitCode without forcing the process to exit. Keep parser logic out of this project. Use no additional packages for plan checks, concurrency control or retries."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-007]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Argument parsing" }
+acceptanceCriteria:
+  - id: DI-075-01
+    description: "Before program generation is enabled, the generated contract retains all argument, option and constraint definitions. When enabled, the generated program handles the three invocation forms with Node.js built-ins only."
+    verificationMethod: test
+---
+id: DI-076
+title: "Uncertain change type"
+statement: "When the change type is unresolved, evaluate every plausible outcome among no change, update and replacement. This includes changes to conditionalCreateOnlyProperties, unversioned SSM dynamic references and unavailable SSM comparisons. Pass this check only if all plausible outcomes pass. Otherwise report INDETERMINATE."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Evaluate plausible changes without assuming replacement" }
+acceptanceCriteria:
+  - id: DI-076-01
+    description: "For each source of uncertainty, allow every plausible outcome and expect PASS. Block only a possible replacement and expect INDETERMINATE. A known replacement with the same definite failure stays BLOCKED."
+    verificationMethod: test
+---
+id: DI-077
+title: "Stack outputs as parameters"
+statement: "A parameter value such as `{output: data/BucketName}` reads the named stack output at the start of the step. Use the deployed value initially and the simulated value after an earlier step changes the stack. A missing stack or output is a reference error. If an earlier step removed the stack or output, the report identifies that step. Pass unresolved values through without warning when the output is known to exist. Warn if the producing stack could not be evaluated or the output’s condition is undecidable. Retain deployed values for stable outputs. Use the recorded identity for unchanged and updated resources. Use an ARN-valued physical ID directly, or substitute the physical ID into the ARN template. For creation and replacement, derive the name, Ref and ARN from the new declaration. Ref returns a queue URL for SQS and an ARN for SNS topics, managed policies, Secrets Manager secrets and state machines. For an unnamed secret, use the logical ID as the prefix for the secret name in the ARN. Track the stack and logical ID internally to distinguish generated secrets. Mark generated names and service-assigned IDs as unresolved. Keep each field only when all plausible changes agree. Use these values for references, outputs, exports and the next step."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Product scope", note: "Pass stack outputs without an export." }
+acceptanceCriteria:
+  - id: DI-077-01
+    description: "Consume an existing output, create and update an output in preceding steps and reject same-step or later producers. Identify the step that removed an output and distinguish an uncertain value from a missing one."
+    verificationMethod: test
+---
+id: DI-078
+title: "Application declarations"
+statement: |
+  Each entry in `apps` names a Lambda function (including SAM), ECS task definition or IAM role as `runsAs: stack/logicalId`. For an external role, use the full IAM role ARN, for example `runsAs: arn:aws:iam::123456789012:role/service/Orders`. The same source declarations apply. A matching function Role or task TaskRoleArn counts as declared. An unreadable, missing or cross-account role leaves the check indeterminate. ECS applications use `TaskRoleArn`. List source files under `sources` relative to the plan. The optional `names` map expands stack aliases only in `runsAs` and source declarations.
+
+  Write `@resource stack/logicalId` or `@resource arn:...` anywhere on a line, followed by `@actions service:Name, service:Name` on the next line. No particular comment prefix is required. Only whitespace and a closing delimiter (`*/`, `*/}`, `-->`, `"""` or `'''`) may follow the values. Each source must contain a declaration. The rehearsal always validates adjacent `@resource` and `@actions` lines, even if both values are malformed. Unpaired annotations without a resource or action value, such as Java's `@Resource private DataSource x;`, are ignored. Misspelled or unpaired markers, a colon after a marker, trailing text, empty entries and wildcard actions are input errors reported with the file and line number.
+
+  Append an optional path to a logical ID, for example `data/Orders/index/ByCustomer`. Without a path, S3 object actions use the bucket ARN followed by `/*`. Actions with `Object` or `Multipart` in their names qualify unless the name also contains `Bucket`. The rehearsal reads declarations without parsing code and cannot verify that the code matches them. Declare the required key actions separately for KMS-encrypted resources.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Application declarations" }
+acceptanceCriteria:
+  - id: DI-078-01
+    description: "Resolve aliased targets and paths from source comments. Reject missing pairs and wildcard actions before any AWS call."
+    verificationMethod: test
+---
+id: DI-079
+title: "Stack dependencies"
+statement: "Use either `steps` or a top-level `stacks` array. Reject unknown top-level keys. With `stacks`, group independent deployments into the earliest possible step. Derive dependencies from output parameters, `Fn::ImportValue` and application targets. Match identical AWS pseudo parameters in substituted export and import names. Ignore references to the same stack. Report each dependency and its reason in text and JSON. Reject automatic ordering for deletions or cycles and name the stacks in a cycle. Explicit steps retain their order."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-001]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Stack dependencies" }
+acceptanceCriteria:
+  - id: DI-079-01
+    description: "Order producers before consumers, group peers and report cycle members."
+    verificationMethod: test
+---
+id: DI-080
+title: "Application permissions after each step"
+statement: "Start at the first creation, replacement or update of the `runsAs` resource, or step one if unchanged. Stop when that resource is removed. Report an error if the `runsAs` resource is absent throughout the plan. Use the resulting role, permissions boundary and target tags after each step. Report missing targets as errors and identify an earlier removal or later creation. Report an unchanged finding only once until its state changes. List functions and task definitions without declarations as `stack/id: no declared application actions` under `unchecked` without changing the verdict. Use `Unchecked:` for both run and drift."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Application role selection" }
+acceptanceCriteria:
+  - id: DI-080-01
+    description: "Check the application role only after its first change. Show creation and removal steps without duplicating unchanged failures."
+    verificationMethod: test
+---
+id: DI-081
+title: "Service roles"
+statement: |
+  Check service permissions and trust only when the resource or its role changes, including changes to policies and boundaries. List Lambda file system access under `unchecked` once per function. Check Lambda VPC access, SQS, Kinesis and DynamoDB event sources, dead-letter queues, success and failure destinations, tracing and logging. For unnamed Lambda functions, use the deployed physical name for the default log group unless creating or replacing the function. For Kinesis, check subscription on the consumer and other operations on the stream. For S3 destinations, check bucket listing and object writes. Check ECS image pulls, repository credentials, S3 environment files, logging and secrets. For Secrets Manager, check access to the secret ARN without any JSON key or version selector. Check Step Functions logging and tracing, supported EventBridge and Scheduler targets, and Scheduler dead-letter queues. Evaluate trust on the function that owns the role, after matching the principal and action. Report an error if an unconditional trust policy lacks the required service principal. Evaluate `SourceAccount` and `SourceArn` against the account and resource, using the schedule group for Scheduler and the regional ECS account scope for tasks. Accept a regional Step Functions principal. An unmatched `SourceArn`, other condition keys and unresolved trust produce warnings. Warn for a missing mandatory EventBridge target role at deployment. List unsupported target types under `unchecked` and warn if the type cannot be determined.
+
+  Apply the execution role simulation rules without the new-resource exception. Incomplete policies produce a warning even when known statements grant access. Treat policies without a `Statement` as incomplete. Denials for Lambda logging and tracing or Step Functions tracing produce warnings only. If their policies are incomplete, list the reason under `unchecked` unless a known explicit denial or a permissions boundary establishes a denial. For a SAM policy name, look under `policy/`, `policy/service-role/` and `policy/job-function/` in that order, advancing only when the policy is absent.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-003]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Service roles" }
+acceptanceCriteria:
+  - id: DI-081-01
+    description: "Distinguish deployment checks from runtime checks and missing grants from unreadable policies. Preserve known boundary denials."
+    verificationMethod: test
+---
+id: DI-082
+title: "Template expansion and nested stacks"
+statement: |
+  Combine IAM requirements from expanded resources and local nested stacks at the root. Named IAM covers unnamed IAM. Direct deployments using transforms including SAM require CAPABILITY_AUTO_EXPAND. Change sets ignore it.
+  Apply [AWS::LanguageExtensions](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/transform-aws-languageextensions.html) before SAM to both original and proposed templates. Expand nested Fn::ForEach loops in Resources, Properties, Conditions and Outputs. Resolve identifiers in Ref and remove non-alphanumeric characters from &{identifier} in keys and values. Warn if the collection is unknown. Evaluate Fn::Length, Fn::ToJsonString, Fn::FindInMap with DefaultValue, and intrinsic functions in DeletionPolicy and UpdateReplacePolicy.
+
+  Follow the [SAM resource naming rules](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-specification-generated-resources-function.html) for FunctionUrlConfig. Target the published alias when present and generate both public permissions only for NONE. Apply Globals to [DeploymentPreference](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/sam-property-function-deploymentpreference.html) and create a group per enabled function, a shared application and a service role when Role is omitted. Apply hooks to the alias and alarms to the group. Treat local CodeUri and DefinitionUri paths as unknown S3 locations. Use the local CodeUri path for the published version ID.
+
+  Resolve local TemplateURL paths of [nested stacks](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-nested-stacks.html) relative to the parent template. Read current state by physical ID and key snapshots and rows by parent/logicalId. Use the specified RoleARN, then the recorded role, then the parent role. Check stack operations against the child ARN and pass only an explicit role. Resolve parameters through parent resources and sibling outputs. Pass individual unknown values to the child and warn if the entire parameter map is unknown. Apply the same step-wide execution role comparison to nested operations. Evaluate children in the parent step, respect retention on removal and expose projected outputs to the parent. Independent stacks see changes only after the step.
+
+  Use the identities of newly created and replaced parent resources when projecting child parameters and outputs. Keep the deployed value when the expression, dependencies and evaluated value are unchanged. If a new value is unresolved, preserve the uncertainty of the change. Construct generated stack names from the parent name, logical ID and generated suffix, in that order. Resolve role references across the same stack tree. Warn if a role being changed could match the execution role. Retain preserves the names and exports of detached descendants. Treat reuse of the same logical ID as a new creation.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Transform order and nested stack state" }
+acceptanceCriteria:
+  - id: DI-082-01
+    description: "Combine all four features and cover denied operations, invalid parameters, missing outputs, nested updates, cross-step outputs and deletion. Check child IAM and transform requirements on the root."
+    verificationMethod: test
+---
+id: DI-083
+title: "Compare deployed stacks concurrently"
+statement: |-
+  Select stack names and apps from a plan without loading proposed templates or scheduling changes. Capture deployed templates, resources and role policies. Report missing stacks as errors in drift and skip them for run --drift. Require live data.
+  In standalone drift, omit ListImports and request type schemas only for tagging on application targets with tags. If DescribeStacks, GetTemplate or ListStackResources fails after retries, warn on the affected stack, continue with other stacks and exit with status 1. A missing stack remains an error. A rehearsal still requires a complete read.
+  When a plan and repeated `--stack` options are supplied to drift, select unique parent names in plan order. Reject unknown names as plan errors before AWS calls. Include nested stacks and only the selected declarations. Load application sources only for selected runsAs stacks, including their targets even outside the selection.
+  Run up to five CloudFormation detections concurrently, counting nested physical IDs individually. Start the next queued detection when a slot becomes available, without waiting for other detections or result pages. Poll every three seconds while in progress and read all result pages. Report modified paths and deletions as errors. Include values only in JSON. Warn about stale results, unknown status, failed detection and empty coverage. List unreported resources as `stack/id: AWS returned no drift result for type` under `unchecked` except nested stacks with their own row. AWS does not support drift detection for every resource type, as shown in the [resource support table](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/resource-import-supported-resources.html).
+  For drift and run --drift, each acceptedDrift entry requires exactly four nonempty strings: stack, resource, path and reason. The root stack must appear in the plan. Match the full nested stack name, logical ID and property path literally. An accepted path passes regardless of how its value changes. Only MODIFIED properties qualify. Missing or empty difference lists remain errors, as do unaccepted differences and deletions. This does not affect other checks.
+  Keep each accepted difference in JSON as a separate drift finding with severity none. Show its path and reason as info and append the accepted count to the stack verdict when nonzero. Never display property values in the terminal. After completed detection, report unused declarations as informational findings for absent template resources, IN_SYNC resources or compared MODIFIED resources without the path. Exclude stale or unavailable comparisons. Keep verdicts and accepted counts unchanged.
+  Replay deployed IAM resources together in an empty role and policy ledger. Compare each selected AWS::IAM::Policy against its target roles, including roles outside the selection, ignoring object key order and singleton wrapping. Report missing or different documents as errors on the declaring policy, naming the role. Unresolved or unreadable targets produce policy warnings. Keep undeclared attachment warnings on the role. Report accepted drift for a missing nested stack as unused on its selected root when the parent was read. List user and group targets as unchecked. Leave other declared properties to CloudFormation.
+  Evaluate application access once with all resources marked changed. Keep deployed state separate from the evolving rehearsal. Aggregate drift into the summary and overall verdict only.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-009]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Parallel live drift checks and application checks" }
+acceptanceCriteria:
+  - id: DI-083-01
+    description: "Exercise plan filtering, concurrent detection limits, detection states, pagination, nested stacks, multiple stacks sharing role attachments, application permissions and independent step outcomes."
+    verificationMethod: test
+---
+id: DI-084
+title: "Tested scope"
+statement: |-
+  Generate Allow and Deny statements in role policies and permissions boundaries. Combine Action, NotAction, Resource, NotResource, policy variables, exact actions and action wildcards with StringEquals, StringNotEquals, their IfExists variants, Null, ForAllValues:StringEquals and ForAnyValue:StringEquals.
+  Enumerate both missing tags independently (absent, red or blue) and all representative Auto Scaling actions covered by the requested pattern. A pass requires every combination to allow access. An error requires at least one denial. Warnings count toward neither rate.
+  The model excludes resource policies, service control policies (SCPs) and session policies. A resource policy may grant an implicitly denied request, which can produce a warning. SCPs and session policies can deny a request even when the rehearsal passes.
+  The AWS data check exercises create, update and delete handlers across all published CloudFormation types and compares mapped target ARNs with the AWS Service Reference.
+  Compare new CDK templates in a temporary build against the current decisions and effective ARNs for changed types. Fail on changed decisions, changed ARNs, Service Reference mismatches or unavailable or invalid data. Keep the [IoT Wireless ImportTask path](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsiotwireless.html) when the CDK path differs.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-010]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Tested scope" }
+acceptanceCriteria:
+  - id: DI-084-01
+    description: "For 20,000 seeded cases, allow no false passes or false errors. Pass at least 80% of certain grants and report errors for at least 67% of certain identity-only denials."
+    verificationMethod: test
+---
+id: DI-085
+title: "Merge concurrent findings in input order"
+statement: |-
+  Keep detection and application checks concurrent. Collect rows in stack order, then combine detection results, role comparisons and application checks in that order. Sort unchecked entries.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-011]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Merge concurrent findings in input order" }
+acceptanceCriteria:
+  - id: DI-085-01
+    description: "Reverse response delays and compare serialized results except durationMs."
+    verificationMethod: test
+---
+id: DI-086
+title: "Identify relevant policy statements"
+statement: |-
+  Report the inline name or managed ARN, the original Sid or zero-based statement number, and a boundary flag for permissions boundaries. Use MatchedStatements when identifiable. Otherwise list all action-matching Deny candidates in JSON and suppress ambiguous attribution in the terminal. Show only the first reference when identifiable. Include statements responsible for context and overlap warnings. An implicit denial alone has no matching statement.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-012]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Identify relevant policy statements" }
+acceptanceCriteria:
+  - id: DI-086-01
+    description: "Check matched statements, ambiguous candidates, missing context, partial wildcards, scoped denials and implicit denials."
+    verificationMethod: test
+---
+id: DI-087
+title: "Count standalone drift operations"
+statement: |-
+  For single-page responses with immediate completion, read exports once. Describe, fetch the template, list resources, start detection, poll and read drift once per stack. Read and list attachments and inline policies once per role, fetch each inline policy once and fetch metadata and the default version once per distinct managed policy. Skip unused imports, type schemas and simulations.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-013]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Count standalone drift operations" }
+acceptanceCriteria:
+  - id: DI-087-01
+    description: "Check the operation counts for five and twenty stacks and require zero unrelated calls."
+    verificationMethod: test
+---
+id: DI-088
+title: "Isolate failed stack reads"
+statement: |-
+  Use SDK retries. For DETECTION_FAILED with a structured Failures list, keep the detection slot and retry only the first 200 resources reporting Internal Failure via LogicalResourceIds after three seconds. Retry at most twice, narrowing the list to remaining internal failures. Preserve overflow and other failures. If starting or polling a retry throws, warn and retain the previous failures. Read resource drift pages once after the final attempt, comparing timestamps to the first detection. Group unresolved resources by reason in a single warning per reason and skip stale and unused notices for those resources. Keep the original failure warning for unstructured reasons.
+  In standalone drift, retain the failed operation on the affected row and finish other stacks. A failed read cannot yield PASS.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-014]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Isolate failed stack reads" }
+acceptanceCriteria:
+  - id: DI-088-01
+    description: "Exercise SDK throttling retries, targeted retries, grouped failures and isolated read failures with exit code 1."
+    verificationMethod: test
+---
+id: DI-089
+title: "Record files used by each run"
+statement: |-
+  Use tool for the package version and inputs for plan, snapshot and templates. Key templates by logical stack path, with an array in step order for repeated paths. Hash bytes during the existing reads. Keep hashes in JSON and omit file contents. Standalone drift does not read proposed templates.
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-015]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Record files used by each run" }
+acceptanceCriteria:
+  - id: DI-089-01
+    description: "Compare hashes with file bytes for single stacks, plans, repeated steps, cached nested templates and snapshots. Omit unread files."
+    verificationMethod: test
+---
+id: DI-090
+title: "Traceability"
+statement: "Check source declarations against design and outer tests against passing JUnit results. Reject empty inventories. Run contracts on Linux with Node.js 24.24.0 and 26. Generate documentation on Linux only. Use propertyMap as the shared registry for runtime decisions, schema checks and exhaustive tests. Before a release, manually mutate comparisons, logical operators, if conditions and boolean literals in change detection, permission decisions, execution roles, simulation, the ledger, template evaluation, physical name and capability checks, and data loss checks. For a pull request, select only changed source lines. Record equivalent cases with reasons and distinguish test gaps from execution errors."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-016]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Traceability" }
+acceptanceCriteria:
+  - id: DI-090-01
+    description: "Match test results by file and name and verify unique action mapping keys."
+    verificationMethod: test
+---
+id: DI-091
+title: "Lossy comparisons"
+statement: "Propagate ambiguous GetTemplate text through outputs and exports. Show no confirmed change for text loss alone. Resolve create-only names from physical IDs when possible. Exclude schema tag and untag actions on such updates only if merged tags are known equal. Warn for possible replacement or a missing permission for a possible update. When equal Fn::Equals operands contain a question mark or unequal operands match after replacing non-ASCII characters with question marks, treat the comparison as unknown only in the original deployed template. Treat a deployed Fn::Split delimiter containing a question mark as unresolved during evaluation. For resource properties, compare literal Fn::Split inputs, including splits selected at a fixed index. If both selected values are known and equal, ignore text loss confined to other elements. When two resolved Fn::Base64 values differ, compare their decoded text and retain the expression dependencies, including Fn::Sub. Treat an exact match of literal ASCII inputs as unchanged. If only GetTemplate substitution explains the difference, list the resource in Unchecked and warn for possible replacement even when data loss is accepted. Preserve uncertain comparisons through Fn::Select and Fn::Equals and list affected resource properties in Unchecked. Carry that cause through Condition, Fn::Not, Fn::And and Fn::Or unless the result is decisive. Resolve membership as described in DI-011 and warn for unresolved text loss in Fn::If, resource and output conditions. Compare proposed and previously simulated values literally."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Lossy comparisons" }
+acceptanceCriteria:
+  - id: DI-091-01
+    description: "Compare replacement and update candidates with granted and denied permissions and an ambiguous output."
+    verificationMethod: test
+---
+id: DI-092
+title: "Failure testing"
+statement: "Assemble the run result from per-stack changes, findings and isolated failures. Exercise denied operations, replacement and deletion, false blocks, terminal disclosure and read failures. Report parsing failures with the supplied file name or response source, line, column and a fixed reason without quoting the input. Escape control characters, bidirectional overrides and isolates, and leading :: and ##[ on the terminal and preserve JSON values. Set mode 0600 on owned regular Linux output files, including overwrites. On mode change failure report one line on stderr and continue writing. Document the remaining limits for each."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-017]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Failure testing" }
+acceptanceCriteria:
+  - id: DI-092-01
+    description: "Observe verdicts, changes, terminal output and exit status for all five failure modes."
+    verificationMethod: test
+---
+id: DI-093
+title: "Stateful resource types"
+statement: "Classify stateful resources using the attributed cfn-lint list and documented additions. Include types that normally require confirmation before losing important user data. Generate the covered operations by service from the same lists. Check type names against public schemas. A type with an explicit operations map covers only the listed operations and uses their diagnostic text. Other listed types cover deletion and replacement. Count all public types as classified, excluded or not reviewed. List unreviewed names only in JSON. Report new names since the last inventory refresh without failing. Identify uninspected resources inside stack sets and provisioned products in the diagnostic. Evaluate nested resources rather than the stack container."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-018]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Data loss" }
+acceptanceCriteria:
+  - id: DI-093-01
+    description: "Check known types, missing schemas and discovery of new candidates."
+    verificationMethod: test
+  - id: DI-093-02
+    description: "Match the published operations table to covered types and omit excluded types from data loss notices."
+    verificationMethod: test
+---
+id: DI-094
+title: "Data loss declarations"
+statement: "Group deletions and definite or possible replacements of unreviewed types in one Unchecked entry per stack. Skip retained deletions and explicitly excluded types. Leave verdicts and finding counts unchanged. For listed types, consume one matching declaration per operation in step order, including possible replacements. Match stack path, logical ID and operation exactly. Use duplicate declarations in input order. When exhausted, report the last step that used a match. List unused entries in input order. Deletion with Retain or RetainExceptOnCreate needs no declaration. Snapshot deletion does. For types covered by the replacement check, require a declaration even when the old resource is kept and warn about possible replacement unless accepted. Operations outside a listed type's scope do not consume a declaration or appear as unreviewed. Report accepted reasons, totals and unused declarations. Preserve all other findings."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-018]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Data loss" }
+acceptanceCriteria:
+  - id: DI-094-01
+    description: "Check exact scope, retention, potential replacement, nested deletion and repeated operations across steps."
+    verificationMethod: test
+---
+id: DI-095
+title: "Service value constraints"
+statement: "Use evaluated changes only, without additional reads. Reject a definite in-place decrease in EC2 volume size, RDS instance storage outside cluster and custom engines, and the documented FSx configurations. Compare the effective function timeout and SQS visibility timeout only on mapping creation, replacement or update. Leave unresolved comparisons unscored."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: decision, ref: "docs/limits.md", note: "Service value rules and their applicability" }
+acceptanceCriteria:
+  - id: DI-095-01
+    description: "Compare storage only for applicable updates with two known integers and no replacement."
+    verificationMethod: test
+  - id: DI-095-02
+    description: "Check mapping operations with effective timeouts, defaults and SAM expansion, skipping unresolved and unrelated changes."
+    verificationMethod: test
+---
+id: DI-096
+title: "Rehearsal scope"
+statement: "Partition the check identifiers between applied and omitted checks on every run. List unreviewed changed properties without their values. Group non-ASCII notices only on the terminal. Put scope immediately before the unchanged verdict line, preserving counts and exit codes."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "contracts/cli-contract.yaml", note: "Run result" }
+acceptanceCriteria:
+  - id: DI-096-01
+    description: "Display and serialize the scope on all verdicts, including conditional steps, without changing standalone drift results."
+    verificationMethod: test
+---
+id: DI-097
+title: "Documented in-place updates"
+statement: "Treat only documented DBInstance and AutoScalingGroup conditional paths as updates. Keep independent replacement causes and apply the rule to additions and changes when the proposed property is present, even if its value is pending. For Auto Scaling, apply this exception only when the proposed WillReplace is false or absent. True overrides rolling updates and triggers replacement for changes to LaunchTemplate, LaunchConfigurationName, VPCZoneIdentifier or PlacementGroup, with a possible replacement for uncertain changes or an unresolved flag on the first three fields."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-004]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Documented in-place updates" }
+acceptanceCriteria:
+  - id: DI-097-01
+    description: "Check each documented field alone and with a conditional or mandatory replacement."
+    verificationMethod: test
+---
+id: DI-098
+title: "External application roles"
+statement: "Resolve literal role ARNs through the existing resource role reads. Add no implicit stack dependency."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-009]
+basis:
+  - { kind: decision, ref: "Design decision", note: "External application roles" }
+acceptanceCriteria:
+  - id: DI-098-01
+    description: "Preserve allow, deny and unreadable outcomes on replay and recognize exact role matches."
+    verificationMethod: test
+---
+id: DI-099
+title: "SAM subscriptions and policy templates"
+statement: "Expand direct SNS events and substitute policy parameters using the SAM Translator v1.118.0 definitions."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-005]
+basis:
+  - { kind: decision, ref: "Design decision", note: "SAM subscriptions and policy templates" }
+acceptanceCriteria:
+  - id: DI-099-01
+    description: "Check local and external topics with and without aliases."
+    verificationMethod: test
+  - id: DI-099-02
+    description: "Check all 81 templates with intrinsic arguments."
+    verificationMethod: test
+---
+id: DI-100
+title: "Replacement and removal summary"
+statement: "Count each stack operation in each step. Separate possible replacements and retained removals. Show up to five names per nonempty group before Checked."
+appliesTo: { languages: [ts] }
+derivedFrom: record
+satisfiesTargets: [FR-006]
+basis:
+  - { kind: decision, ref: "Design decision", note: "Replacement and removal summary" }
+acceptanceCriteria:
+  - id: DI-100-01
+    description: "Preserve verdicts and exit codes and serialize counts and replacement uncertainty."
+    verificationMethod: test

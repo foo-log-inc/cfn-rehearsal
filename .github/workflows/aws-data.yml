@@ -1,0 +1,67 @@
+name: AWS data
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'scripts/aws-data.mjs'
+      - '.github/workflows/aws-data.yml'
+      - 'spec/design.yaml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.24.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run generate && npm run build
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - name: Build the pull request base
+        if: github.event_name == 'pull_request'
+        working-directory: base
+        run: |
+          if cmp -s package-lock.json ../package-lock.json; then
+            ln -s ../node_modules node_modules
+          else
+            npm ci --ignore-scripts --no-audit --no-fund
+          fi
+          npm run generate
+          npm run build
+      - name: Check AWS data
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            args+=(--base base/dist)
+          else
+            args+=(--fail-on-update)
+          fi
+          status=0
+          npm run --silent check:aws -- "${args[@]}" > "$RUNNER_TEMP/report" 2>&1 || status=$?
+          sed 's/^/    /' "$RUNNER_TEMP/report" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$status" == 2 && "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            echo 'Skipped because AWS data was unavailable.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$status"

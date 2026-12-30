@@ -1,0 +1,452 @@
+cli_contracts: 0.1.0
+info:
+  title: cfn-rehearsal
+  version: 1.0.0
+  license:
+    name: Apache-2.0
+  description: Rehearse a CloudFormation rollout before you deploy it.
+program: { repeated_options: reject, builtin_extract: false }
+command_sets:
+  cfn-rehearsal:
+    summary: Evaluate the effects of each rollout step on subsequent steps.
+    global_options:
+      - name: region
+        value_name: R
+        description: AWS Region for the rollout.
+        schema: {type: string}
+      - name: profile
+        value_name: P
+        description: AWS profile to use for read-only requests.
+        schema: {type: string}
+    commands:
+      run:
+        summary: Rehearse one stack or a rollout plan.
+        description: >-
+          The single-stack form creates a plan with one step and one stack.
+          The report starts with the region and stack operations, then lists
+          findings through the last step, even if a previous step was blocked.
+        usage:
+          - cfn-rehearsal run --stack app --template app.yaml [--param K=V]... [--role ARN] [--capability CAPABILITY]... [--region R] [--profile P] [--json FILE] [--drift]
+          - cfn-rehearsal run rollout.yaml [--region R] [--profile P] [--snapshot env.json | --drift] [--json FILE]
+        examples:
+          - name: single
+            description: Use a configured AWS profile and region.
+            command: npx --no-install cfn-rehearsal run --stack app --template examples/app.yaml
+          - name: rollout
+            description: Rehearse every step and save the result for CI.
+            command: npx --no-install cfn-rehearsal run examples/rollout.yaml --json result.json
+        arguments:
+          - name: plan
+            required: false
+            description: Template paths are relative to the rollout plan file.
+            schema: {type: string}
+            file:
+              mode: read
+              media_type: application/yaml
+              schema: {$ref: '#/components/schemas/Plan'}
+        options:
+          - name: stack
+            value_name: NAME
+            description: Name of the stack to create or update.
+            schema: {type: string}
+          - name: template
+            value_name: FILE
+            description: CloudFormation or SAM template in YAML or JSON.
+            schema: {type: string}
+            file: {mode: read}
+          - name: capability
+            value_name: CAPABILITY
+            description: Acknowledge a required capability for a single stack. Repeat for multiple capabilities.
+            repeatable: true
+            schema: &capability {type: string, enum: [CAPABILITY_IAM, CAPABILITY_NAMED_IAM, CAPABILITY_AUTO_EXPAND]}
+          - name: param
+            value_name: K=V
+            description: Set a template parameter. Repeat for each key and value.
+            repeatable: true
+            schema: {type: string, pattern: '^[^=]+='}
+          - name: role
+            value_name: ARN
+            description: >-
+              Execution role for one stack. If omitted, use the existing stack role.
+              If the role cannot be determined, the outcome is indeterminate.
+            schema: {type: string}
+          - name: drift
+            description: Check current stacks for drift concurrently with rehearsal.
+            schema: {type: boolean}
+          - name: snapshot
+            value_name: FILE
+            description: >-
+              With a complete snapshot, the only AWS action needed for the rehearsal is iam:SimulateCustomPolicy.
+            schema: {type: string}
+            file: {mode: read, media_type: application/json}
+          - name: json
+            value_name: FILE
+            description: Write the machine-readable rehearsal result to this file.
+            schema: {type: string}
+            file:
+              mode: write
+              media_type: application/json
+              schema: {$ref: '#/components/schemas/Result'}
+        constraints:
+          requiredOneOf: [plan, stack]
+          requiredTogether:
+            - [stack, template]
+          mutuallyExclusive:
+            - [plan, stack]
+            - [plan, param]
+            - [plan, capability]
+            - [plan, role]
+            - [stack, snapshot]
+            - [drift, snapshot]
+        exits:
+          '0':
+            x-results: [PASS]
+            description: Every step and any requested drift checks passed.
+            stdout: {format: text}
+          '1':
+            x-results: [BLOCKED, INDETERMINATE]
+            description: A step is blocked or indeterminate, input data is invalid, or an AWS request failed.
+            stdout: {format: text, required: false}
+            stderr: {format: text, required: false}
+          '2':
+            x-results: [INVALID_ARGUMENTS]
+            description: Invalid arguments.
+            stderr: {format: text}
+      drift:
+        summary: Compare deployed stacks and check application permissions.
+        usage:
+          - cfn-rehearsal drift --stack NAME [--stack NAME]... [--region R] [--profile P] [--json FILE]
+          - cfn-rehearsal drift rollout.yaml [--stack NAME]... [--region R] [--profile P] [--json FILE]
+        arguments:
+          - name: plan
+            required: false
+            description: Select stacks and apps without evaluating planned changes.
+            schema: {type: string}
+            file: {mode: read, media_type: application/yaml}
+        options:
+          - name: stack
+            description: Select an existing stack. With a plan, limit checks to named parent stacks in plan order. Repeat to select multiple stacks.
+            value_name: NAME
+            repeatable: true
+            schema: {type: string}
+          - name: json
+            value_name: FILE
+            description: Write results including expected and actual property values.
+            schema: {type: string}
+            file:
+              mode: write
+              media_type: application/json
+              schema: {$ref: '#/components/schemas/Result'}
+        constraints:
+          requiredOneOf: [plan, stack]
+        exits:
+          '0':
+            description: All stacks passed.
+            stdout: {format: text}
+          '1':
+            description: Drift, uncertainty, invalid input or AWS failure.
+            stdout: {format: text, required: false}
+            stderr: {format: text, required: false}
+          '2':
+            description: Invalid arguments.
+            stderr: {format: text}
+      snapshot:
+        summary: Capture the initial state needed to rehearse a rollout.
+        description: Capture the current state including nested stacks without invoking the policy simulator.
+        usage:
+          - cfn-rehearsal snapshot rollout.yaml --out env.json [--region R] [--profile P]
+        arguments:
+          - name: plan
+            required: true
+            description: Path to the rollout plan.
+            schema: {type: string}
+            file:
+              mode: read
+              media_type: application/yaml
+              schema: {$ref: '#/components/schemas/Plan'}
+        options:
+          - name: out
+            value_name: FILE
+            required: true
+            description: Write a snapshot for the run command.
+            schema: {type: string}
+            file: {mode: write, media_type: application/json}
+        exits:
+          '0':
+            description: Snapshot written.
+          '1':
+            description: Could not capture the snapshot.
+            stderr: {format: text}
+          '2':
+            description: Invalid arguments.
+            stderr: {format: text}
+
+components:
+  schemas:
+    Plan:
+      type: object
+      additionalProperties: false
+      oneOf:
+        - required: [steps]
+        - required: [stacks]
+      properties:
+        capabilities: &capabilities
+          type: array
+          description: Capabilities acknowledged for deployment. A stack list replaces the plan default.
+          items: *capability
+        role:
+          type: string
+          description: Default execution role ARN. A stack can override it.
+        names:
+          type: object
+          additionalProperties: {type: string}
+        acceptedDataLoss:
+          type: array
+          description: Accept one matching deletion or replacement (including possible replacement) in step order for this stack path and logical ID.
+          items:
+            type: object
+            additionalProperties: false
+            required: [stack, resource, change, reason]
+            properties:
+              stack: {type: string, pattern: '^(?!\s*$)[^*]+$'}
+              resource: {type: string, pattern: '^(?!\s*$)[^*]+$'}
+              change: {type: string, enum: [delete, replace]}
+              reason: {type: string, pattern: '\S'}
+        acceptedDrift:
+          type: array
+          description: Accept only the exact stack, logical resource ID and property path for a documented reason. An accepted path passes regardless of how its value changes. A numeric array index matches the element at that position.
+          items:
+            type: object
+            additionalProperties: false
+            required: [stack, resource, path, reason]
+            properties:
+              stack: {type: string, minLength: 1}
+              resource: {type: string, minLength: 1}
+              path: {type: string, minLength: 1}
+              reason: {type: string, minLength: 1}
+        apps:
+          type: array
+          items:
+            type: object
+            required: [runsAs, sources]
+            properties:
+              runsAs: {type: string, description: Stack and logical ID or a complete IAM role ARN.}
+              sources: {type: array, minItems: 1, items: {type: string}}
+        steps:
+          type: array
+          minItems: 1
+          description: Evaluate in order and carry the simulated state from each step to the next.
+          items:
+            type: object
+            required: [stacks]
+            properties:
+              stacks:
+                type: array
+                minItems: 1
+                description: All stacks in a step see the same state at the start of that step.
+                items:
+                  oneOf:
+                    - &deployment
+                      type: object
+                      required: [stack, template]
+                      additionalProperties: false
+                      properties:
+                        stack: {type: string}
+                        role: {type: string}
+                        capabilities: *capabilities
+                        template:
+                          type: string
+                          description: Resolve template paths relative to the plan and local TemplateURL paths relative to the parent template.
+                        parameters:
+                          type: object
+                          description: "Override the current values of the named parameters on update. A parameter value such as `{output: data/BucketName}` reads the named stack output at the start of the step."
+                        tags:
+                          type: object
+                          additionalProperties: {type: string}
+                          description: Replace all tags when present. Omit to retain existing tags.
+                    - type: object
+                      required: [stack, delete]
+                      additionalProperties: false
+                      properties:
+                        stack: {type: string}
+                        role: {type: string}
+                        delete: {type: boolean, enum: [true]}
+        stacks:
+          type: array
+          minItems: 1
+          items: *deployment
+    Verdict:
+      type: string
+      enum: [PASS, BLOCKED, INDETERMINATE]
+    CheckId:
+      type: string
+      enum: [replacements, dataLoss, executionPermissions, references, names, capabilities, storageDecrease, sqsMappingTimeout, applicationPermissions, drift, otherServiceValueRules, serviceQuotas, organizationPolicies, resourcePolicies, customResourceLogic]
+    Result:
+      type: object
+      required: [tool, inputs, region, durationMs, verdict, planErrors, steps, summary]
+      properties:
+        tool: {type: string, description: Package version used for this result.}
+        inputs:
+          type: object
+          description: SHA-256 of files read. Repeated template paths list hashes in step order.
+          properties:
+            plan: {type: string}
+            snapshot: {type: string}
+            templates:
+              type: object
+              additionalProperties:
+                oneOf:
+                  - {type: string}
+                  - {type: array, items: {type: string}}
+        dependencies:
+          type: array
+          items:
+            type: object
+            required: [stack, requires, reason]
+            properties:
+              stack: {type: string}
+              requires: {type: string}
+              reason: {type: string}
+        drift:
+          type: array
+          items:
+            type: object
+            required: [stack, verdict, findings]
+            properties:
+              stack: {type: string}
+              verdict: {$ref: '#/components/schemas/Verdict'}
+              findings:
+                type: array
+                items: {$ref: '#/components/schemas/Finding'}
+        unchecked: {type: array, items: {type: string}}
+        checked: {type: array, items: {$ref: "#/components/schemas/CheckId"}}
+        notChecked: {type: array, items: {$ref: "#/components/schemas/CheckId"}}
+        uncheckedChanges:
+          type: array
+          items:
+            type: object
+            required: [step, stack, logicalId, change]
+            properties:
+              step: {type: integer}
+              stack: {type: string}
+              logicalId: {type: string}
+              change: {type: string, enum: [create, replace, update]}
+              properties: {type: array, items: {type: string}}
+        region: {type: string}
+        durationMs:
+          type: number
+          minimum: 0
+          description: Elapsed milliseconds from rehearsal start through the last evaluation, including AWS reads.
+        verdict: {$ref: '#/components/schemas/Verdict'}
+        planErrors:
+          type: array
+          description: Only structural errors that prevent rehearsal (invalid YAML, missing fields or template files, empty steps, duplicate stacks within a step).
+          items: {type: string}
+        steps:
+          type: array
+          description: Results in plan order. Step numbers start at one.
+          items:
+            type: object
+            required: [verdict, stacks]
+            properties:
+              verdict: {type: string, enum: [PASS, BLOCKED, INDETERMINATE, CONDITIONAL_PASS]}
+              conditionalOnSteps:
+                description: Earlier steps assumed fixed for this conditional pass.
+                type: array
+                minItems: 1
+                items: {type: integer, minimum: 1}
+              stacks:
+                type: array
+                items:
+                  type: object
+                  required: [stack, operation, verdict, changes, findings]
+                  properties:
+                    stack: {type: string, description: Nested stacks appear as parent/logicalId in the same step as their parent.}
+                    operation: {type: string, enum: [CREATE, UPDATE, DELETE]}
+                    role: {type: string, description: Execution role ARN when known.}
+                    verdict: {$ref: '#/components/schemas/Verdict'}
+                    changes:
+                      type: array
+                      items: {$ref: '#/components/schemas/Change'}
+                    findings:
+                      type: array
+                      items: {$ref: '#/components/schemas/Finding'}
+        unusedDataLoss:
+          type: array
+          items: {type: string}
+        summary:
+          type: object
+          required: [error, warning]
+          properties:
+            error: {type: integer, minimum: 0}
+            warning: {type: integer, minimum: 0}
+            acceptedDataLoss: {type: integer, minimum: 0}
+            replacements: {type: integer, minimum: 0}
+            possibleReplacements: {type: integer, minimum: 0}
+            deletions: {type: integer, minimum: 0}
+            retained: {type: integer, minimum: 0}
+    Change:
+      type: object
+      required: [logicalId, type, change, handlers]
+      properties:
+        logicalId: {type: string}
+        type: {type: string}
+        change: {type: string, enum: [create, update, replace, delete, none, invalid]}
+        handlers:
+          type: array
+          items: {type: string}
+        possibleReplacement: {type: boolean, description: Replacement is one possible outcome.}
+        oldPolicy:
+          type: string
+          description: Deletion or replacement policy applied to the old resource.
+        reason: {type: string}
+    Finding:
+      type: object
+      required: [check, severity, message]
+      properties:
+        check: {type: string, enum: [permission, name, reference, schema, template, parameter, drift, data]}
+        dataChange: {type: string, enum: [delete, replace]}
+        acceptedReason: {type: string}
+        policies:
+          type: array
+          description: Relevant policy references. Unresolved explicit denials list all matching action candidates.
+          items:
+            type: object
+            required: [policy, statement]
+            properties:
+              policy: {type: string}
+              statement:
+                oneOf:
+                  - {type: string}
+                  - {type: integer, minimum: 0}
+              boundary: {type: boolean, enum: [true]}
+        differences:
+          type: array
+          items:
+            type: object
+            required: [path]
+            properties:
+              path: {type: string}
+              expected: {type: string}
+              actual: {type: string}
+        severity: {type: string, enum: [error, warning, none]}
+        message: {type: string}
+        causedByStep:
+          type: integer
+          minimum: 1
+          description: Number of the earlier step that caused this finding, when applicable.
+        logicalId: {type: string}
+        type: {type: string}
+        change: {type: string, enum: [create, update, replace, delete, none, invalid]}
+        handler: {type: string}
+        action: {type: string}
+        resource: {type: string}
+        decision: {type: string}
+        dependency: {type: string}
+        necessity:
+          type: string
+          enum: [REQUIRED, POSSIBLE, NOT_REQUIRED]
+          description: A denial prevents a pass unless a sourced mapping proves the action is NOT_REQUIRED. Record that case with severity none.
+        missingContextValues:
+          type: array
+          items: {type: string}

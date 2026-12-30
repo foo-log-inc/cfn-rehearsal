@@ -1,0 +1,9 @@
+Parameters:
+  Stage:
+    Type: String
+    Default: test
+Resources:
+  AppLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /sample/${Stage}

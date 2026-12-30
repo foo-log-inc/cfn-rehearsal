@@ -1,0 +1,21 @@
+cfn-rehearsal
+
+The SAM expansion rules follow AWS SAM Translator v1.118.0 (Apache-2.0).
+https://github.com/aws/serverless-application-model/tree/v1.118.0
+
+src/policy_templates.json is reproduced unchanged from AWS SAM Translator
+v1.118.0, licensed under Apache-2.0.
+https://github.com/aws/serverless-application-model/blob/961adecb2ac2c07d767da9fd96288fe8c8011cb8/samtranslator/policy_templates_data/policy_templates.json
+
+serverless-application-model
+Copyright 2018 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+src/arn-templates.json is reproduced unchanged from cdklabs/awscdk-service-spec
+(sources/ArnTemplates/arn-templates.json), licensed under Apache-2.0.
+https://github.com/cdklabs/awscdk-service-spec/blob/07f4e29654905cbb7360b7d8d1c385891fcd559c/sources/ArnTemplates/arn-templates.json
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+src/StatefulResources.json is reproduced unchanged from aws-cloudformation/cfn-lint
+(MIT No Attribution, MIT-0).
+https://github.com/aws-cloudformation/cfn-lint/blob/2e8bd3dd07aa23946f9496205b2bef78be725d76/src/cfnlint/data/AdditionalSpecs/StatefulResources.json
+The official references for additional types are listed in src/stateful-additions.json.

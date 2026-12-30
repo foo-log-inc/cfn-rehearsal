@@ -1,0 +1,18 @@
+ssot:
+  results:
+    - { file: build/results.xml, tests: ['test/**/*.test.mjs'] }
+  # Generated bindings are checked at generation, examples by their tests, and .embedoc/cache contains only renderer cache data.
+  fragments:
+    - sources: ['src/*.ts', 'scripts/aws-data.mjs', 'scripts/mutate.mjs', '.embedoc/renderers/index.ts']
+      tests: ['test/**/*.test.mjs']
+  coverage: { mode: results, criteria: error }
+  files:
+    - { files: ['embedoc.config.yaml', 'spec/overview.yaml', 'contracts/*.yaml'], items: [DI-073] }
+    - { files: ['.github/workflows/contracts.yml'], items: [DI-090] }
+    - { files: ['.github/workflows/aws-data.yml'], items: [DI-084] }
+  testSupport:
+    - { files: ['test/cli-fixture.mjs'], items: [DI-075] }
+    - { files: ['scripts/check-package.mjs'], items: [DI-074, DI-090] }
+    - { files: ['scripts/package-consumer.mts', 'scripts/package-aws.mts'], items: [DI-074, FR-008] }
+  testData:
+    - { files: ['examples/**'], items: [FR-008] }

@@ -1,0 +1,21 @@
+[
+  "cloudformation:GetResource",
+  "cloudformation:ListResources",
+  "cloudformation:DescribeStacks",
+  "cloudformation:GetTemplate",
+  "cloudformation:ListStackResources",
+  "cloudformation:DescribeType",
+  "cloudformation:ListExports",
+  "cloudformation:ListImports",
+  "cloudformation:DetectStackDrift",
+  "cloudformation:DescribeStackDriftDetectionStatus",
+  "cloudformation:DescribeStackResourceDrifts",
+  "iam:GetRole",
+  "iam:ListRolePolicies",
+  "iam:GetRolePolicy",
+  "iam:ListAttachedRolePolicies",
+  "iam:GetPolicy",
+  "iam:GetPolicyVersion",
+  "ssm:GetParameters",
+  "iam:SimulateCustomPolicy"
+]

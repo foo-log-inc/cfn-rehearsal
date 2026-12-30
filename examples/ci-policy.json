@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": [
+      "cloudformation:GetResource",
+      "cloudformation:ListResources",
+      "cloudformation:DescribeStacks", "cloudformation:GetTemplate",
+      "cloudformation:ListStackResources", "cloudformation:DescribeType",
+      "cloudformation:ListExports", "cloudformation:ListImports",
+      "iam:GetRole", "iam:ListRolePolicies", "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies", "iam:GetPolicy", "iam:GetPolicyVersion",
+      "ssm:GetParameters", "iam:SimulateCustomPolicy"
+    ],
+    "Resource": "*"
+  }, {
+    "Sid": "DriftOnly",
+    "Effect": "Allow",
+    "Action": [
+      "cloudformation:DetectStackDrift",
+      "cloudformation:DescribeStackDriftDetectionStatus",
+      "cloudformation:DescribeStackResourceDrifts"
+    ],
+    "Resource": "*"
+  }]
+}

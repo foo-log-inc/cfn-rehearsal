@@ -1,0 +1,6 @@
+node_modules/
+.embedoc/cache/
+src/generated/
+dist/
+.cache/
+build/
