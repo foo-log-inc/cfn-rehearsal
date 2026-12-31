@@ -471,7 +471,7 @@ Evaluate application access once with all resources marked changed. Keep deploye
 
 Resolve literal role ARNs through the existing resource role reads. Add no implicit stack dependency.
 
-## IAM judgment accuracy (ISO/IEC 25010 functional suitability)
+## IAM judgment accuracy
 
 Verify the permission verdict against a finite model of possible request contexts.
 
@@ -483,7 +483,7 @@ The model excludes resource policies, service control policies (SCPs) and sessio
 The AWS data check exercises create, update and delete handlers across all published CloudFormation types and compares mapped target ARNs with the AWS Service Reference.
 Compare new CDK templates in a temporary build against the current decisions and effective ARNs for changed types. Fail on changed decisions, changed ARNs, Service Reference mismatches or unavailable or invalid data. Keep the [IoT Wireless ImportTask path](https://docs.aws.amazon.com/service-authorization/latest/reference/list_awsiotwireless.html) when the CDK path differs.
 
-## Reproducible results (ISO/IEC 25010 reliability)
+## Reproducible results
 
 Keep JSON stable across response schedules.
 
@@ -491,7 +491,7 @@ Keep JSON stable across response schedules.
 
 Keep detection and application checks concurrent. Collect rows in stack order, then combine detection results, role comparisons and application checks in that order. Sort unchecked entries.
 
-## Explain permission findings (ISO/IEC 25010 usability)
+## Explain permission findings
 
 Identify the policies behind explicit denials and warnings about missing context or overlapping patterns.
 
@@ -499,7 +499,7 @@ Identify the policies behind explicit denials and warnings about missing context
 
 Report the inline name or managed ARN, the original Sid or zero-based statement number, and a boundary flag for permissions boundaries. Use MatchedStatements when identifiable. Otherwise list all action-matching Deny candidates in JSON and suppress ambiguous attribution in the terminal. Show only the first reference when identifiable. Include statements responsible for context and overlap warnings. An implicit denial alone has no matching statement.
 
-## Bound live requests (ISO/IEC 25010 performance efficiency)
+## Bound live requests
 
 Scale standalone drift calls with the number of stacks, roles and policies.
 
@@ -507,7 +507,7 @@ Scale standalone drift calls with the number of stacks, roles and policies.
 
 For single-page responses with immediate completion, read exports once. Describe, fetch the template, list resources, start detection, poll and read drift once per stack. Read and list attachments and inline policies once per role, fetch each inline policy once and fetch metadata and the default version once per distinct managed policy. Skip unused imports, type schemas and simulations.
 
-## Handle AWS failures (ISO/IEC 25010 reliability)
+## Handle AWS failures
 
 Retry throttling and preserve results from unaffected stacks.
 
@@ -516,7 +516,7 @@ Retry throttling and preserve results from unaffected stacks.
 Use SDK retries. For DETECTION_FAILED with a structured Failures list, keep the detection slot and retry only the first 200 resources reporting Internal Failure via LogicalResourceIds after three seconds. Retry at most twice, narrowing the list to remaining internal failures. Preserve overflow and other failures. If starting or polling a retry throws, warn and retain the previous failures. Read resource drift pages once after the final attempt, comparing timestamps to the first detection. Group unresolved resources by reason in a single warning per reason and skip stale and unused notices for those resources. Keep the original failure warning for unstructured reasons.
 In standalone drift, retain the failed operation on the affected row and finish other stacks. A failed read cannot yield PASS.
 
-## Trace result inputs (ISO/IEC 25010 compatibility)
+## Trace result inputs
 
 Report the package version and SHA-256 of each input file used for the plan, templates and snapshot.
 
@@ -524,7 +524,7 @@ Report the package version and SHA-256 of each input file used for the plan, tem
 
 Use tool for the package version and inputs for plan, snapshot and templates. Key templates by logical stack path, with an array in step order for repeated paths. Hash bytes during the existing reads. Keep hashes in JSON and omit file contents. Standalone drift does not read proposed templates.
 
-## Maintainability (ISO/IEC 25010)
+## Maintainability
 
 Link every source declaration to design and keep one mapping table for action requirements. Exercise the same interface across supported Node and OS versions (compatibility). Measure whether tests detect changes to decisions and classify every surviving mutation.
 
@@ -534,7 +534,7 @@ Check source declarations against design and outer tests against passing JUnit r
 
 ## Failure modes
 
-Prioritize missed replacement and deletion above all other failures. Preserve confidentiality (ISO/IEC 25010 security) and report incomplete reads.
+Prioritize missed replacement and deletion above all other failures. Preserve confidentiality and report incomplete reads.
 
 ### Failure testing
 
