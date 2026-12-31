@@ -173,7 +173,7 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-010
-name: "IAM judgment accuracy (ISO/IEC 25010 functional suitability)"
+name: "IAM judgment accuracy"
 description: "Verify the permission verdict against a finite model of possible request contexts."
 rationale: "An unknown value can turn an apparent grant into a denial or the reverse."
 type: non-functional
@@ -190,7 +190,7 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-011
-name: "Reproducible results (ISO/IEC 25010 reliability)"
+name: "Reproducible results"
 description: "Keep JSON stable across response schedules."
 rationale: "Users need to compare repeated runs."
 type: non-functional
@@ -204,7 +204,7 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-012
-name: "Explain permission findings (ISO/IEC 25010 usability)"
+name: "Explain permission findings"
 description: "Identify the policies behind explicit denials and warnings about missing context or overlapping patterns."
 rationale: "Operators need to locate the source statement without printing policy contents."
 type: non-functional
@@ -218,7 +218,7 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-013
-name: "Bound live requests (ISO/IEC 25010 performance efficiency)"
+name: "Bound live requests"
 description: "Scale standalone drift calls with the number of stacks, roles and policies."
 rationale: "Unnecessary calls increase throttling and latency."
 type: non-functional
@@ -232,7 +232,7 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-014
-name: "Handle AWS failures (ISO/IEC 25010 reliability)"
+name: "Handle AWS failures"
 description: "Retry throttling and preserve results from unaffected stacks."
 rationale: "Incomplete data cannot establish a passing result."
 type: non-functional
@@ -246,7 +246,7 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-015
-name: "Trace result inputs (ISO/IEC 25010 compatibility)"
+name: "Trace result inputs"
 description: "Report the package version and SHA-256 of each input file used for the plan, templates and snapshot."
 rationale: "Users need to identify the inputs behind a result."
 type: non-functional
@@ -260,14 +260,14 @@ acceptanceCriteria:
     verificationMethod: test
 ---
 id: FR-016
-name: Maintainability (ISO/IEC 25010)
+name: Maintainability
 description: "Link every source declaration to design and keep one mapping table for action requirements. Exercise the same interface across supported Node and OS versions (compatibility). Measure whether tests detect changes to decisions and classify every surviving mutation."
 rationale: Untracked rules drift from their tests.
 type: non-functional
 priority: must
 confirmation: confirmed
 basis:
-  - { kind: decision, ref: "Product scope", note: "Maintainability (ISO/IEC 25010)" }
+  - { kind: decision, ref: "Product scope", note: "Maintainability" }
 acceptanceCriteria:
   - id: FR-016-01
     description: "Check every declaration and outer test against the specification and passing results. Check that action mappings have unique keys in a single table."
@@ -278,7 +278,7 @@ acceptanceCriteria:
 ---
 id: FR-017
 name: Failure modes
-description: "Prioritize missed replacement and deletion above all other failures. Preserve confidentiality (ISO/IEC 25010 security) and report incomplete reads."
+description: "Prioritize missed replacement and deletion above all other failures. Preserve confidentiality and report incomplete reads."
 rationale: A wrong verdict can cause irreversible loss or disrupt delivery.
 type: non-functional
 priority: must
